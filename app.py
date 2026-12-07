@@ -54,17 +54,21 @@ def __(mo):
         placeholder="My EB-2 priority date is July 22, 2024, and I was born in China.",
         rows=3,
     )
-    ai_button = mo.ui.run_button(label="Interpret with AI")
-    mo.vstack([natural_language, ai_button])
-    return ai_button, natural_language
+    ai_form = mo.ui.form(
+        natural_language,
+        submit_button_label="Interpret with AI",
+    )
+    ai_form
+    return ai_form
 
 
 @app.cell
-def __(ai_button, natural_language, os, requests, json, date, mo):
+def __(ai_form, os, requests, json, date, mo):
     ai_result = None
     ai_error = None
+    natural_language_text = ai_form.value
 
-    if ai_button.value:
+    if natural_language_text:
         api_key = os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             ai_error = "AI input is unavailable because OPENROUTER_API_KEY is not configured."
@@ -85,7 +89,7 @@ def __(ai_button, natural_language, os, requests, json, date, mo):
                         "model": "openai/gpt-4o-mini",
                         "messages": [
                             {"role": "system", "content": prompt},
-                            {"role": "user", "content": natural_language.value},
+                                {"role": "user", "content": natural_language_text},
                         ],
                         "temperature": 0,
                     },
