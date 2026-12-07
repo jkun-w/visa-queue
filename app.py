@@ -54,13 +54,13 @@ def __(mo):
         placeholder="My EB-2 priority date is July 22, 2024, and I was born in China.",
         rows=3,
     )
-    ai_button = mo.ui.button(label="Interpret with AI")
+    ai_button = mo.ui.run_button(label="Interpret with AI")
     mo.vstack([natural_language, ai_button])
     return ai_button, natural_language
 
 
 @app.cell
-def __(ai_button, natural_language, os, requests, json, date):
+def __(ai_button, natural_language, os, requests, json, date, mo):
     ai_result = None
     ai_error = None
 
@@ -109,7 +109,7 @@ def __(ai_button, natural_language, os, requests, json, date):
 
     ai_status = ai_error or ("No AI interpretation requested." if ai_result is None else ai_result)
     mo.md(f"**AI status:** {ai_status}")
-    return ai_error, ai_result
+    return ai_result
 
 
 @app.cell

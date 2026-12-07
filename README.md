@@ -112,6 +112,8 @@ Testing feedback will not be invented or summarized without a real test session.
 
 ## How to use it
 
+Live product: [https://visaqueue.onrender.com](https://visaqueue.onrender.com)
+
 1. Open this folder in a terminal.
 2. `uv sync`
 3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
