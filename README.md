@@ -109,6 +109,11 @@ The first external test was completed on December 7, 2026.
 - Issue: The first deployed version used an interaction pattern that did not update in the tester's browser.
 - Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
 - Second verification: After changing the model route to `openrouter/auto`, the live AI form successfully returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2024-07-22'}` for the test situation.
+- Follow-up check after the tester's report: Submitting their July 22, 2020 example returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2020-07-22'}` and the earlier-month count changed to 636 (15.8% of 4,038).
+
+## Historical inventory comparison
+
+The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
 
 ## How to use it
 

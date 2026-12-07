@@ -205,8 +205,8 @@ def __(mo, duckdb, DATABASE, category, priority_date, snapshot):
         """
         SELECT
             SUM(pi.pending_count) AS total_inventory,
-            SUM(CASE WHEN pi.priority_date < date(?) THEN pi.pending_count ELSE 0 END) AS earlier_inventory,
-            SUM(CASE WHEN pi.priority_date = date(?) THEN pi.pending_count ELSE 0 END) AS same_month_inventory
+            SUM(CASE WHEN pi.priority_date < date_trunc('month', date(?)) THEN pi.pending_count ELSE 0 END) AS earlier_inventory,
+            SUM(CASE WHEN pi.priority_date = date_trunc('month', date(?)) THEN pi.pending_count ELSE 0 END) AS same_month_inventory
         FROM pending_inventory pi
         JOIN visa_categories vc ON pi.category_id = vc.category_id
         JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
@@ -233,6 +233,68 @@ def __(mo, duckdb, DATABASE, category, priority_date, snapshot):
         ["China", selected_category, selected_snapshot],
     ).fetchdf()
 
+    history_rows_before_joins = _query_con.execute(
+        """
+        SELECT COUNT(*)
+        FROM pending_inventory pi
+        WHERE pi.category_id IN (
+            SELECT category_id
+            FROM visa_categories
+            WHERE country = ? AND category_code IN (?, ?)
+        )
+        """,
+        ["China", "EB2", "EB3"],
+    ).fetchone()[0]
+
+    history_rows_after_category_join = _query_con.execute(
+        """
+        SELECT COUNT(*)
+        FROM pending_inventory pi
+        JOIN visa_categories vc ON pi.category_id = vc.category_id
+        WHERE vc.country = ? AND vc.category_code IN (?, ?)
+        """,
+        ["China", "EB2", "EB3"],
+    ).fetchone()[0]
+
+    history_rows_after_snapshot_join = _query_con.execute(
+        """
+        SELECT COUNT(*)
+        FROM pending_inventory pi
+        JOIN visa_categories vc ON pi.category_id = vc.category_id
+        JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
+        WHERE vc.country = ? AND vc.category_code IN (?, ?)
+        """,
+        ["China", "EB2", "EB3"],
+    ).fetchone()[0]
+
+    history_total_data = _query_con.execute(
+        """
+        SELECT ins.report_date, vc.category_code, SUM(pi.pending_count) AS total_pending
+        FROM pending_inventory pi
+        JOIN visa_categories vc ON pi.category_id = vc.category_id
+        JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
+        WHERE vc.country = ? AND vc.category_code IN (?, ?)
+        GROUP BY ins.report_date, vc.category_code
+        ORDER BY ins.report_date, vc.category_code
+        """,
+        ["China", "EB2", "EB3"],
+    ).fetchdf()
+
+    history_month_data = _query_con.execute(
+        """
+        SELECT ins.report_date, vc.category_code, SUM(pi.pending_count) AS month_pending
+        FROM pending_inventory pi
+        JOIN visa_categories vc ON pi.category_id = vc.category_id
+        JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
+        WHERE vc.country = ?
+          AND vc.category_code IN (?, ?)
+          AND pi.priority_date = date_trunc('month', date(?))
+        GROUP BY ins.report_date, vc.category_code
+        ORDER BY ins.report_date, vc.category_code
+        """,
+        ["China", "EB2", "EB3", selected_priority],
+    ).fetchdf()
+
     _query_con.close()
 
     total_inventory = int(summary[0] or 0)
@@ -254,6 +316,10 @@ def __(mo, duckdb, DATABASE, category, priority_date, snapshot):
                 - Earlier-month share: **{earlier_percentage:.1f}%**
 
                 Join check: **{rows_before_join} rows before joins**, **{joined_rows} rows after joins**.
+
+                Historical join check: **{history_rows_before_joins} rows before the category join**,
+                **{history_rows_after_category_join} after the category join**, and
+                **{history_rows_after_snapshot_join} after the snapshot join**.
                 """
             )
         ]
@@ -262,6 +328,11 @@ def __(mo, duckdb, DATABASE, category, priority_date, snapshot):
         earlier_inventory,
         earlier_percentage,
         chart_data,
+        history_month_data,
+        history_rows_after_category_join,
+        history_rows_after_snapshot_join,
+        history_rows_before_joins,
+        history_total_data,
         joined_rows,
         rows_before_join,
         same_month_inventory,
@@ -270,13 +341,13 @@ def __(mo, duckdb, DATABASE, category, priority_date, snapshot):
 
 
 @app.cell
-def __(alt, chart_data, priority_date, pd, mo, date):
+def __(alt, chart_data, history_month_data, history_total_data, priority_date, pd, mo, date):
     _chart_data = chart_data.copy()
     _chart_data["priority_date"] = pd.to_datetime(_chart_data["priority_date"])
     _priority_month_value = priority_date.value
     if hasattr(_priority_month_value, "isoformat"):
         _priority_month_value = _priority_month_value.isoformat()
-    priority_month = pd.Timestamp(date.fromisoformat(_priority_month_value))
+    priority_month = pd.Timestamp(date.fromisoformat(_priority_month_value)).replace(day=1)
 
     chart = (
         alt.Chart(_chart_data)
@@ -298,13 +369,57 @@ def __(alt, chart_data, priority_date, pd, mo, date):
         .encode(x="priority_date:T")
     )
 
+    _history_total_data = history_total_data.copy()
+    _history_total_data["report_date"] = pd.to_datetime(_history_total_data["report_date"])
+    history_total_chart = (
+        alt.Chart(_history_total_data)
+        .mark_line(point=True)
+        .encode(
+            x=alt.X("report_date:T", title="USCIS report date"),
+            y=alt.Y("total_pending:Q", title="Known pending applications"),
+            color=alt.Color("category_code:N", title="Preference category"),
+            tooltip=[
+                alt.Tooltip("report_date:T", title="Report date"),
+                alt.Tooltip("category_code:N", title="Category"),
+                alt.Tooltip("total_pending:Q", title="Total pending"),
+            ],
+        )
+        .properties(height=260)
+    )
+
+    _history_month_data = history_month_data.copy()
+    _history_month_data["report_date"] = pd.to_datetime(_history_month_data["report_date"])
+    history_month_chart = (
+        alt.Chart(_history_month_data)
+        .mark_line(point=True)
+        .encode(
+            x=alt.X("report_date:T", title="USCIS report date"),
+            y=alt.Y("month_pending:Q", title="Known pending applications in selected month"),
+            color=alt.Color("category_code:N", title="Preference category"),
+            tooltip=[
+                alt.Tooltip("report_date:T", title="Report date"),
+                alt.Tooltip("category_code:N", title="Category"),
+                alt.Tooltip("month_pending:Q", title="Pending in selected month"),
+            ],
+        )
+        .properties(height=260)
+    )
+
     mo.vstack(
         [
             mo.md("## Pending inventory distribution"),
             chart + highlight,
+            mo.md(
+                "## Historical comparison: EB-2 and EB-3\n"
+                "Changes between reports are inventory differences, not approval counts."
+            ),
+            mo.md("### Total known inventory by category"),
+            history_total_chart,
+            mo.md("### Selected priority-date month across reports"),
+            history_month_chart,
         ]
     )
-    return chart
+    return chart, history_total_chart, history_month_chart
 
 
 @app.cell
