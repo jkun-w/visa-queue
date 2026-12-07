@@ -34,6 +34,12 @@ Primary data source:
 
 [USCIS Immigration and Citizenship Data](https://www.uscis.gov/tools/reports-and-studies/immigration-and-citizenship-data)
 
+The reproducible source files currently included in `db/data/` were downloaded on December 6, 2026:
+
+- [November 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2026_v1.xlsx)
+- [October 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2026_v1.xlsx)
+- [September 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_september_2026_v1.xlsx)
+
 The application will display the original source links, reporting dates, calculation methodology, and relevant data limitations.
 
 An important limitation is that the published pending I-485 inventory does not represent the entire employment-based green card waiting population. It excludes applicants who have not filed I-485 and does not establish an applicant's exact position in the processing queue. Because the inventory is reported by priority-date month, the product cannot determine the exact order of applicants within the same month.
@@ -91,6 +97,18 @@ Additional data source:
 The product will clearly distinguish changes in pending inventory from actual approval counts, since inventory changes may also reflect new filings, withdrawals, denials, category transfers, or other factors.
 
 As a potential future extension, I would like to explore scenario-based visa bulletin projections. However, predicting future cutoff dates or individual green card approval dates will not be a requirement for the initial product.
+
+## External user testing
+
+No external-user testing has been completed yet. When testing begins, this section will record:
+
+- The tester's role.
+- What the tester tried to accomplish.
+- What questions or tasks the tester asked.
+- The feedback received.
+- Any product changes made in response.
+
+Testing feedback will not be invented or summarized without a real test session.
 
 ## How to use it
 
