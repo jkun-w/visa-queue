@@ -1,4 +1,4 @@
-# Your project's name
+# VisaQueue
 
 ## The Plan
 
@@ -100,7 +100,7 @@ As a potential future extension, I would like to explore scenario-based visa bul
 
 ## External user testing
 
-The first external test was completed on December 7, 2026.
+The first external test was completed on December 6, 2026.
 
 - Role: Employment-based green card applicant.
 - Task: Enter the situation “EB-2 priority date is July 22, 2024 and I was born in China” and use the AI interpretation.
@@ -115,10 +115,25 @@ The first external test was completed on December 7, 2026.
 
 The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
 
+## Verification
+
+For the November 2026 snapshot, China EB-2, and priority dates earlier than July 2024, the joined SQL result and a separate Python calculation both returned **7,493** pending applications. The JOIN retained **217 rows before** and **217 rows after**. The independent Python check examined 196 rows in the China worksheet; its diagnostic counted 219 rows or cell values outside the selected category, date, and numeric scope.
+
 ## How to use it
 
 Live product: [https://visaqueue.onrender.com](https://visaqueue.onrender.com)
 
-1. Open this folder in a terminal.
-2. `uv sync`
-3. `uv run marimo run <your-notebook>.py`, with the path to your notebook in place of `<your-notebook>.py`, angle brackets included.
+### Run locally
+
+1. Install `uv` and Python 3.14, then open the repository root in a terminal.
+2. Run `uv sync` to install the locked project dependencies.
+3. Run `uv run python db/build.py` to rebuild `db/database.duckdb` from the Excel files in `db/data/`.
+4. To enable AI locally, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` in `.env`. Never commit `.env` or share its value.
+5. Run `uv run marimo run app.py` to launch the product, or `uv run marimo edit` to work in the Marimo editor.
+6. Run `uv run python db/verify.py` to compare the independent Python calculation with the SQL result.
+
+The generated DuckDB file is ignored by Git and can be rebuilt with the command above.
+
+### Render deployment
+
+The repository's `render.yaml` defines the free Render web service. Its build command installs dependencies and rebuilds the database; its start command runs `app.py`. Configure `OPENROUTER_API_KEY` as a secret environment variable in Render. The free instance can spin down while idle, so the first request after inactivity may take longer.
