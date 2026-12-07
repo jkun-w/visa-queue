@@ -86,7 +86,7 @@ def __(ai_form, os, requests, json, date, mo):
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": "openai/gpt-4o-mini",
+                        "model": "openrouter/auto",
                         "messages": [
                             {"role": "system", "content": prompt},
                                 {"role": "user", "content": natural_language_text},
