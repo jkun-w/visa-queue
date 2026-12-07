@@ -2,5 +2,6 @@ services:
   - type: web
     name: visaqueue
     runtime: python
+    plan: free
     buildCommand: uv sync && uv run python db/build.py
     startCommand: uv run marimo run app.py --host 0.0.0.0 --port $PORT
