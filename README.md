@@ -108,7 +108,7 @@ The first external test was completed on December 7, 2026.
 - Feedback: The original live test showed “AI status: No AI interpretation requested. Nothing changes.”
 - Issue: The first deployed version used an interaction pattern that did not update in the tester's browser.
 - Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
-- Remaining verification: The live form now reports a safe OpenRouter HTTP status instead of a key or response body. Testing returned HTTP 404 with the previous model ID, so the app was changed to use `openrouter/auto` and must be redeployed and tested again.
+- Second verification: After changing the model route to `openrouter/auto`, the live AI form successfully returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2024-07-22'}` for the test situation.
 
 ## How to use it
 
