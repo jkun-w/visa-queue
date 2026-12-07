@@ -2,7 +2,95 @@
 
 ## The Plan
 
-Write your plan here and commit it before any code.
+**Product: VisaQueue — Employment-Based Green Card Queue Explorer**
+
+### 1. Who will use it?
+
+VisaQueue is designed for employment-based green card applicants who want to better understand their position within the pending I-485 inventory and historical visa bulletin movements. The initial version will focus on applicants chargeable to mainland China under the EB-2 and EB-3 categories. As someone going through the employment-based immigration process myself, I want to build a product that addresses a real problem I personally experience.
+
+I plan to invite a friend or colleague outside this course who is also navigating the employment-based immigration process to test the product.
+
+### 2. What will users choose or type, and what will they see?
+
+Users will enter their priority date, country of chargeability, and employment-based preference category, either through manual selection or natural-language input.
+
+The product will display:
+
+- The total known pending I-485 inventory for the selected category.
+- The number of pending applications with priority-date months earlier than the user's.
+- The number of pending applications within the user's own priority-date month.
+- The percentage of known pending inventory associated with earlier priority-date months.
+- An interactive Altair chart showing the distribution of pending applications by priority-date month, with the user's priority-date month highlighted.
+
+The interface will be built using Marimo and deployed on Render so that users can access the product through a public web link without installing any software.
+
+### 3. Which table holds real data, and where does it come from?
+
+The `pending_inventory` table will contain real data from the employment-based I-485 pending inventory reports published by U.S. Citizenship and Immigration Services (USCIS).
+
+I will use Python to extract, clean, and normalize the publicly available Excel files and load the data into DuckDB. The data will include reporting dates, countries of chargeability, employment-based preference categories, priority-date months, and pending application counts.
+
+Primary data source:
+
+[USCIS Immigration and Citizenship Data](https://www.uscis.gov/tools/reports-and-studies/immigration-and-citizenship-data)
+
+The application will display the original source links, reporting dates, calculation methodology, and relevant data limitations.
+
+An important limitation is that the published pending I-485 inventory does not represent the entire employment-based green card waiting population. It excludes applicants who have not filed I-485 and does not establish an applicant's exact position in the processing queue. Because the inventory is reported by priority-date month, the product cannot determine the exact order of applicants within the same month.
+
+### 4. Which tables provide the answer, and how are they connected?
+
+The database will contain three main tables:
+
+- `pending_inventory`: Stores pending I-485 application counts by priority-date month, immigration category, and reporting snapshot.
+- `visa_categories`: Stores countries of chargeability and employment-based preference categories.
+- `inventory_snapshots`: Stores reporting dates, source URLs, and report information.
+
+The `pending_inventory` table will connect to `visa_categories` through `category_id` and to `inventory_snapshots` through `snapshot_id`.
+
+SQL joins will allow the product to retrieve, filter, aggregate, and compare inventory data by country, immigration category, priority date, and reporting period. User-provided values will be passed into parameterized SQL queries.
+
+### 5. What does the AI step do for the user?
+
+The AI step will use OpenRouter to convert a user's natural-language description into structured query parameters.
+
+For example, a user could type:
+
+"My EB-2 priority date is July 22, 2024, and I was born in China."
+
+The AI will extract the country of chargeability, preference category, and priority date. Python will validate these values before passing them into a parameterized SQL query.
+
+This allows users to explore complex immigration data without needing to understand the database structure or write SQL themselves. The AI will interpret user input rather than generate immigration statistics. All numerical results will be calculated from the underlying database.
+
+### 6. How will I verify the results?
+
+I will independently verify at least one numerical result displayed by the product by calculating it in both SQL and Python.
+
+For example, I will calculate the total number of pending mainland China EB-2 applications with priority-date months earlier than July 2024 using a SQL query with a JOIN. I will then independently calculate the same total directly from the normalized source data using Python or Polars.
+
+I will compare the two results, investigate any discrepancies, and document the actual verification process and results in the README.
+
+I will also check for duplicate records, missing values, and incorrect aggregation to ensure that the SQL joins do not inflate application counts.
+
+### 7. Going Further (P1)
+
+Beyond the minimum product requirements, I plan to attempt a historical inventory comparison feature using multiple USCIS reporting snapshots.
+
+This feature will allow users to:
+
+- Compare EB-2 and EB-3 pending inventory distributions.
+- Track changes in pending inventory associated with a specific priority-date month across available reporting periods.
+- Visualize historical inventory changes using Altair.
+
+If time and data availability permit, I will also incorporate historical Visa Bulletin data published by the U.S. Department of State to compare Final Action Dates and Dates for Filing between EB-2 and EB-3.
+
+Additional data source:
+
+[U.S. Department of State — Visa Bulletin](https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin.html)
+
+The product will clearly distinguish changes in pending inventory from actual approval counts, since inventory changes may also reflect new filings, withdrawals, denials, category transfers, or other factors.
+
+As a potential future extension, I would like to explore scenario-based visa bulletin projections. However, predicting future cutoff dates or individual green card approval dates will not be a requirement for the initial product.
 
 ## How to use it
 
