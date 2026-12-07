@@ -100,15 +100,15 @@ As a potential future extension, I would like to explore scenario-based visa bul
 
 ## External user testing
 
-No external-user testing has been completed yet. When testing begins, this section will record:
+The first external test was completed on December 7, 2026.
 
-- The tester's role.
-- What the tester tried to accomplish.
-- What questions or tasks the tester asked.
-- The feedback received.
-- Any product changes made in response.
-
-Testing feedback will not be invented or summarized without a real test session.
+- Role: Employment-based green card applicant.
+- Task: Enter the situation “EB-2 priority date is July 22, 2024 and I was born in China” and use the AI interpretation.
+- User request: “EB-2 priority date is July 22, 2020 and I was born in China.”
+- Feedback: The original live test showed “AI status: No AI interpretation requested. Nothing changes.”
+- Issue: The first deployed version used an interaction pattern that did not update in the tester's browser.
+- Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
+- Remaining verification: The live form now reports a safe OpenRouter HTTP status instead of a key or response body. The exact HTTP status and key configuration still need to be verified.
 
 ## How to use it
 

@@ -107,6 +107,10 @@ def __(ai_form, os, requests, json, date, mo):
                     ai_error = "The AI result did not specify EB-2 or EB-3."
                 if ai_result:
                     date.fromisoformat(ai_result["priority_date"])
+            except requests.exceptions.HTTPError as error:
+                ai_result = None
+                status_code = error.response.status_code if error.response is not None else "unknown"
+                ai_error = f"OpenRouter request failed (HTTP {status_code})"
             except Exception as error:
                 ai_result = None
                 ai_error = f"AI input could not be validated: {type(error).__name__}"
