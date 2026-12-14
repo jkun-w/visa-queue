@@ -115,6 +115,12 @@ The first external test was completed on December 6, 2026.
 
 The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
 
+## SQL join and AI step
+
+The interactive summary and historical comparisons use parameterized SQL JOINs in [app.py](./app.py). The JOIN connects `pending_inventory` to `visa_categories` and `inventory_snapshots`, and user-selected values are passed as query parameters.
+
+The AI step in [app.py](./app.py) sends the user's natural-language text to OpenRouter and validates the returned country, preference category, and priority date before updating the manual filters. It does not calculate or generate immigration statistics; all displayed totals come from DuckDB.
+
 ## Verification
 
 For the November 2026 snapshot, China EB-2, and priority dates earlier than July 2024, the joined SQL result and a separate Python calculation both returned **7,493** pending applications. The JOIN retained **217 rows before** and **217 rows after**. The independent Python check examined 196 rows in the China worksheet; its diagnostic counted 219 rows or cell values outside the selected category, date, and numeric scope.
