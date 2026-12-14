@@ -11,6 +11,7 @@ offline.
 
 from datetime import date
 from pathlib import Path
+import json
 import os
 import sys
 
@@ -23,21 +24,44 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "db" / "data"
 DATABASE = ROOT / "db" / "database.duckdb"
 BUILD_IN_PROGRESS = ROOT / "db" / "database.duckdb.building"
+MANIFEST_PATH = ROOT / "db" / "sources.json"
 
-SNAPSHOTS = {
-    "eb_inventory_november_2026_v1.xlsx": {
-        "report_date": date(2026, 11, 9),
-        "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2026_v1.xlsx",
-    },
-    "eb_inventory_october_2026_v1.xlsx": {
-        "report_date": date(2026, 10, 5),
-        "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2026_v1.xlsx",
-    },
-    "eb_inventory_september_2026_v1.xlsx": {
-        "report_date": date(2026, 9, 3),
-        "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_september_2026_v1.xlsx",
-    },
-}
+
+def snapshots_from_manifest(manifest):
+    """Convert a db/sources.json-shaped manifest dict (a list of snapshot
+    entries with a string report_date) into the {filename: {report_date,
+    source_url}} shape build_database()/validate_database() read, newest
+    report_date first. The actual numeric snapshot_id a workbook ends up
+    with is only ever a surrogate key -- every query that needs a specific
+    workbook (for example db/verify.py) looks it up by report_name, not by
+    assuming a fixed id, so new snapshots can be added over time without
+    renumbering breaking anything."""
+    entries = sorted(manifest.get("snapshots", []), key=lambda entry: entry["report_date"], reverse=True)
+    return {
+        entry["filename"]: {
+            "report_date": date.fromisoformat(entry["report_date"]),
+            "source_url": entry["source_url"],
+        }
+        for entry in entries
+    }
+
+
+def load_snapshots_from_manifest(path=MANIFEST_PATH):
+    """Read db/sources.json from disk. Raises a clear error if it is
+    missing, instead of silently building an empty/stale database -- run
+    db/refresh.py or restore db/sources.json from version control first."""
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} is missing. db/build.py reads its list of source workbooks "
+            "from db/sources.json (see db/fetch_inventory.py and db/refresh.py "
+            "for how it is discovered and updated) instead of a hardcoded list."
+        )
+    with open(path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+    return snapshots_from_manifest(manifest)
+
+
+SNAPSHOTS = load_snapshots_from_manifest()
 
 # Only EB2 and EB3 are in scope for this product. The "China" sheet in every
 # source workbook also has rows for EB1, EB4, EB5 (four sub-types), CRW, and
@@ -105,10 +129,17 @@ def sheet_country_is_uniform(sheet, categories):
     return None
 
 
-def build_database(db_path):
+def build_database(db_path, snapshots=None):
     """Read every source workbook and write a brand-new database at db_path.
     Returns a dict of counters/records used for validation and the printed
-    summary. Does not touch the live database.duckdb."""
+    summary. Does not touch the live database.duckdb.
+
+    `snapshots` defaults to the module-level SNAPSHOTS loaded from
+    db/sources.json, but db/refresh.py passes a candidate snapshots dict
+    (including not-yet-saved newly discovered reports) so a refresh can be
+    built and validated before db/sources.json is ever updated."""
+    if snapshots is None:
+        snapshots = SNAPSHOTS
 
     snapshot_rows = []
     category_rows = []
@@ -129,7 +160,7 @@ def build_database(db_path):
     rows_skipped_out_of_scope = 0
     converted_or_skipped = 0
 
-    for snapshot_id, (filename, metadata) in enumerate(SNAPSHOTS.items(), start=1):
+    for snapshot_id, (filename, metadata) in enumerate(snapshots.items(), start=1):
         snapshot_rows.append(
             {
                 "snapshot_id": snapshot_id,
@@ -562,17 +593,24 @@ def build_database(db_path):
     return counters
 
 
-def validate_database(db_path):
+def validate_database(db_path, snapshots=None):
     """Independent sanity checks run against a freshly-built database before
     it is allowed to replace the live database.duckdb. Returns a list of
     human-readable failure descriptions (empty list means the database may
-    be promoted)."""
+    be promoted).
+
+    `snapshots` must be the same dict passed to build_database() for this
+    db_path (defaults to the module-level SNAPSHOTS) so the expected-count
+    check reflects what was actually meant to be built."""
+    if snapshots is None:
+        snapshots = SNAPSHOTS
+
     failures = []
     con = duckdb.connect(str(db_path), read_only=True)
     try:
         snapshot_count = con.execute("SELECT COUNT(*) FROM inventory_snapshots").fetchone()[0]
-        if snapshot_count != len(SNAPSHOTS):
-            failures.append(f"Expected {len(SNAPSHOTS)} snapshots, found {snapshot_count}")
+        if snapshot_count != len(snapshots):
+            failures.append(f"Expected {len(snapshots)} snapshots, found {snapshot_count}")
 
         category_count = con.execute("SELECT COUNT(*) FROM visa_categories").fetchone()[0]
         if category_count != len(CATEGORIES):
