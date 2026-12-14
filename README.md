@@ -94,6 +94,7 @@ Live product: [https://visaqueue.onrender.com](https://visaqueue.onrender.com)
 4. To enable AI locally, copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` in `.env`. Never commit `.env` or share its value.
 5. Run `uv run marimo run app.py` to launch the product, or `uv run marimo edit` to work in the Marimo editor.
 6. Run `uv run python db/verify.py` to compare the independent Python calculation with the SQL result.
+7. Run `uv run python db/reconcile.py` to check that earlier/same-month/later inventory always adds back up to the total and that no counts are negative.
 
 The generated DuckDB file is ignored by Git and can be rebuilt with the command above.
 
@@ -119,11 +120,18 @@ The first external test was completed on December 6, 2026.
 
 For the November 2026 snapshot, China EB-2, and priority dates earlier than July 2024, the joined SQL result and a separate Python calculation both returned **7,493** pending applications. The JOIN retained **217 rows before** and **217 rows after**. The independent Python check examined 196 rows in the China worksheet; its diagnostic counted 219 rows or cell values outside the selected category, date, and numeric scope.
 
+## Data quality and consistency checks
+
+Two issues could otherwise cause the app to show a misleading number, so both are checked explicitly rather than silently papered over:
+
+- **A missing month is not a reported zero.** USCIS sometimes does not publish any row for a given category, snapshot, and priority-date month (for example, a month outside the years that particular report lists). The "Your Priority-Date Month" card checks whether a row actually exists for the exact selected month; if not, it shows **N/A** with an explanation, instead of showing **0** and implying USCIS confirmed zero pending applicants that month.
+- **The earlier / same-month / later split always adds back up to the total**, because the three groups are mutually exclusive and exhaustive partitions of the same rows. `uv run python db/reconcile.py` checks this directly against the built database — across every category, snapshot, and real priority-date month present in the data (667 checked as of the current data) — along with checking that no `pending_count`, prior-years, or suppressed-cell value is ever negative. If this invariant were ever violated by a future data or schema change, the app surfaces a "data consistency issue" message instead of silently clamping the mismatched value to zero.
+
 ## SQL join and AI step
 
 The interactive summary and historical comparisons use parameterized SQL JOINs in [app.py](./app.py). The JOIN connects `pending_inventory` to `visa_categories` and `inventory_snapshots`, and user-selected values are passed as query parameters.
 
-The AI step in [app.py](./app.py) sends the user's natural-language text to OpenRouter and validates the returned country, preference category, and priority date before updating the manual filters. It does not calculate or generate immigration statistics; all displayed totals come from DuckDB.
+The AI step in [app.py](./app.py) sends the user's natural-language text to OpenRouter and validates the returned country, preference category, and priority date before updating the manual filters. It does not calculate or generate immigration statistics; all displayed totals come from DuckDB. The AI interpretation card tells users not to enter passport numbers, A-numbers, or receipt numbers, and any country/category text the AI returns but the app rejects (an unsupported country or category) is HTML-escaped before being displayed, since it ultimately originates from user-controlled text.
 
 ## The verification question
 

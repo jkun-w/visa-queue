@@ -14,6 +14,7 @@ def _():
     import os
     import json
     import re
+    import html
     from datetime import date
     from dotenv import load_dotenv
 
@@ -82,6 +83,7 @@ def _():
         alt,
         date,
         duckdb,
+        html,
         json,
         mo,
         os,
@@ -165,7 +167,7 @@ def _(mo):
 
 
 @app.cell
-def _(ai_form, date, json, os, re, requests):
+def _(ai_form, date, html, json, os, re, requests):
     ai_result = None
     ai_status = "No input submitted."
     ai_status_kind = "neutral"
@@ -233,10 +235,13 @@ def _(ai_form, date, json, os, re, requests):
                         ai_status = "Missing information: country, category, or priority date could not be identified."
                         ai_status_kind = "error"
                     elif ai_country != "China":
-                        ai_status = f"Unsupported country: {ai_country}. This product currently supports mainland China."
+                        # ai_country/ai_category come from the AI model's JSON, which is
+                        # ultimately derived from untrusted user text, so they are HTML-escaped
+                        # before being echoed back (this status string is rendered as raw HTML).
+                        ai_status = f"Unsupported country: {html.escape(str(ai_country))}. This product currently supports mainland China."
                         ai_status_kind = "error"
                     elif ai_category not in ("EB2", "EB3"):
-                        ai_status = f"Unsupported category: {ai_category}. This product supports EB-2 and EB-3."
+                        ai_status = f"Unsupported category: {html.escape(str(ai_category))}. This product supports EB-2 and EB-3."
                         ai_status_kind = "error"
                     else:
                         try:
@@ -288,6 +293,11 @@ def _(ai_result, ai_status, ai_status_kind, date, mo):
         f"""
         <div class="vq-card">
             <div class="vq-section-title">AI interpretation</div>
+            <div class="vq-caption">
+                Your text above is sent to an external AI service (OpenRouter) to extract your
+                country, category, and priority date. Please do not enter passport numbers,
+                A-numbers, receipt numbers, or other identifiers you do not need to share.
+            </div>
             {ai_details}
         </div>
         """
@@ -426,6 +436,26 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
         ["China", selected_category, selected_snapshot],
     ).fetchone()[0]
 
+    # A missing row for the exact selected month is not the same thing as a reported
+    # zero: USCIS may simply not have published that month (before its earliest listed
+    # year, after its latest listed year, or a "D"-suppressed cell). This flag lets the
+    # KPI card show "N/A" instead of silently displaying 0 for a month nobody reported on.
+    same_month_reported = query_con.execute(
+        """
+        SELECT EXISTS(
+            SELECT 1
+            FROM pending_inventory pi
+            JOIN visa_categories vc ON pi.category_id = vc.category_id
+            JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
+            WHERE vc.country = ?
+              AND vc.category_code = ?
+              AND ins.snapshot_id = ?
+              AND pi.priority_date = date_trunc('month', date(?))
+        )
+        """,
+        ["China", selected_category, selected_snapshot, selected_priority],
+    ).fetchone()[0]
+
     summary = query_con.execute(
         """
         SELECT
@@ -561,13 +591,20 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
     if earlier_inventory is not None and total_inventory not in (None, 0):
         earlier_percentage = earlier_inventory / total_inventory * 100
 
+    # earlier_inventory, same_month_inventory, and later_inventory are three
+    # mutually-exclusive partitions of the same total_inventory rows, so this can
+    # only go negative if the data itself is inconsistent (e.g. a duplicated row).
+    # That must not be hidden by silently clamping to 0, so it is surfaced instead.
     later_inventory = None
+    data_consistency_issue = False
     if earlier_inventory is not None and same_month_inventory is not None and total_inventory is not None:
         later_inventory = total_inventory - earlier_inventory - same_month_inventory
         if later_inventory < 0:
-            later_inventory = 0
+            data_consistency_issue = True
+            later_inventory = None
     return (
         chart_data,
+        data_consistency_issue,
         earlier_inventory,
         earlier_percentage,
         history_month_data,
@@ -580,6 +617,7 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
         prior_years_count,
         rows_before_join,
         same_month_inventory,
+        same_month_reported,
         selected_category,
         selected_priority_month,
         snapshot_metadata,
@@ -594,6 +632,7 @@ def _(
     earlier_percentage,
     mo,
     same_month_inventory,
+    same_month_reported,
     selected_category,
     selected_priority_month,
     total_inventory,
@@ -603,6 +642,19 @@ def _(
 
     share_text = "N/A" if earlier_percentage is None else f"{earlier_percentage:.1f}%"
     selected_month_text = selected_priority_month.strftime("%B %Y")
+
+    # A missing row for this exact month is not the same as a reported zero, so it
+    # must not display as "0" -- see same_month_reported above.
+    if same_month_reported:
+        same_month_value_text = fmt(same_month_inventory)
+        same_month_description = f"{selected_month_text} in the selected snapshot."
+    else:
+        same_month_value_text = "N/A"
+        same_month_description = (
+            f"USCIS did not report a value for {selected_month_text} in this snapshot "
+            "(not a confirmed zero)."
+        )
+
     kpi_cards = mo.hstack(
         [
             mo.Html(
@@ -612,8 +664,8 @@ def _(
             ),
             mo.Html(
                 f'<div class="vq-card vq-kpi"><div class="vq-kpi-label">Your Priority-Date Month</div>'
-                f'<div class="vq-kpi-value">{fmt(same_month_inventory)}</div>'
-                f'<div class="vq-kpi-description">{selected_month_text} in the selected snapshot.</div></div>'
+                f'<div class="vq-kpi-value">{same_month_value_text}</div>'
+                f'<div class="vq-kpi-description">{same_month_description}</div></div>'
             ),
             mo.Html(
                 f'<div class="vq-card vq-kpi"><div class="vq-kpi-label">Total Known Inventory</div>'
@@ -643,13 +695,23 @@ def _(
 
 @app.cell
 def _(
+    data_consistency_issue,
     earlier_inventory,
     later_inventory,
     mo,
     same_month_inventory,
     total_inventory,
 ):
-    if (
+    if data_consistency_issue:
+        segment_html = (
+            '<div class="vq-segment"><span style="width:100%; background:#E2E8F0;"></span></div>'
+            '<div class="vq-status-error" style="margin-top:8px;">'
+            "Data consistency issue: earlier-PD + same-month inventory exceeds total known "
+            "inventory for this category and snapshot. The segment bar is hidden until this "
+            "is reconciled in the underlying data."
+            "</div>"
+        )
+    elif (
         earlier_inventory is None
         or same_month_inventory is None
         or later_inventory is None
