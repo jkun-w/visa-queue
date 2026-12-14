@@ -1,23 +1,7 @@
-import json
-import os
-from datetime import date
-
-import altair as alt
-import duckdb
 import marimo
-import pandas as pd
-import requests
-from dotenv import load_dotenv
-
 
 __generated_with = "0.25.1"
-app = marimo.App(width="wide")
-load_dotenv()
-
-ROOT = os.path.dirname(os.path.abspath(__file__))
-DATABASE = os.path.join(ROOT, "db", "database.duckdb")
-GITHUB_URL = "https://github.com/jkun-w/visa-queue"
-USCIS_URL = "https://www.uscis.gov/tools/reports-and-studies/immigration-and-citizenship-data"
+app = marimo.App(width="full")
 
 
 @app.cell
@@ -29,6 +13,7 @@ def _():
     import requests
     import os
     import json
+    import re
     from datetime import date
     from dotenv import load_dotenv
 
@@ -90,17 +75,32 @@ def _():
         </style>
         """
     )
-    return mo, alt, duckdb, pd, requests, os, json, date, DATABASE, GITHUB_URL, USCIS_URL
+    return (
+        DATABASE,
+        GITHUB_URL,
+        USCIS_URL,
+        alt,
+        date,
+        duckdb,
+        json,
+        mo,
+        os,
+        pd,
+        re,
+        requests,
+    )
 
 
 @app.cell
 def _(mo):
-    mo.md("")
+    mo.md("""
+ 
+    """)
     return
 
 
 @app.cell
-def _(mo, DATABASE, duckdb):
+def _(DATABASE, GITHUB_URL, duckdb, mo):
     snapshot_con = duckdb.connect(DATABASE, read_only=True)
     snapshot_rows = snapshot_con.execute(
         """
@@ -129,11 +129,11 @@ def _(mo, DATABASE, duckdb):
         </div>
         """
     )
-    return brand_header, latest_report_date, snapshot_count, snapshot_rows
+    return latest_report_date, snapshot_count, snapshot_rows
 
 
 @app.cell
-def _(mo, latest_report_date, snapshot_count, USCIS_URL):
+def _(latest_report_date, mo, snapshot_count):
     intro = mo.Html(
         f"""
         <div class="vq-intro">
@@ -147,7 +147,7 @@ def _(mo, latest_report_date, snapshot_count, USCIS_URL):
         </div>
         """
     )
-    return (intro,)
+    return
 
 
 @app.cell
@@ -161,11 +161,11 @@ def _(mo):
         natural_language,
         submit_button_label="Interpret with AI",
     )
-    return ai_form, natural_language
+    return (ai_form,)
 
 
 @app.cell
-def _(ai_form, date, json, os, requests):
+def _(ai_form, date, json, os, re, requests):
     ai_result = None
     ai_status = "No input submitted."
     ai_status_kind = "neutral"
@@ -178,9 +178,18 @@ def _(ai_form, date, json, os, requests):
             ai_status_kind = "error"
         else:
             prompt = (
-                "Extract a mainland China EB-2 or EB-3 green card priority date from the text. "
-                "Return valid JSON only with keys country, category, priority_date. "
-                "Use country 'China', category 'EB2' or 'EB3', and priority_date YYYY-MM-DD."
+                "Extract a green card priority-date situation from the text. "
+                "Return valid JSON only with keys country, category, priority_date, priority_month. "
+                "Report the country and category exactly as stated by the user; never assume or "
+                "default a value that was not stated. If the user is from mainland China (including "
+                "phrasing like 'China', 'PRC', or 'mainland China'), use exactly 'China' for country; "
+                "otherwise return the country name as stated. If the category is the employment-based "
+                "second or third preference (e.g. 'EB-2', 'eb2', 'second preference'), use 'EB2'; for "
+                "the third preference use 'EB3'; otherwise return the category as stated. If the text "
+                "states a full date, put it in priority_date as YYYY-MM-DD and leave priority_month "
+                "null. If the text states only a month and year (no day), put it in priority_month as "
+                "YYYY-MM and leave priority_date null. If a field is not stated anywhere in the text, "
+                "set it to null. Do not invent or guess any value that is not stated."
             )
             try:
                 response = requests.post(
@@ -210,6 +219,15 @@ def _(ai_form, date, json, os, requests):
                     ai_country = parsed.get("country")
                     ai_category = parsed.get("category")
                     priority_text = parsed.get("priority_date")
+                    priority_month_text = parsed.get("priority_month")
+
+                    # Only a month and year were stated: fall back to day 1 for the
+                    # calculation (the app only ever compares by calendar month anyway),
+                    # but remember that the exact day is not actually known.
+                    day_known = True
+                    if not priority_text and priority_month_text and re.fullmatch(r"\d{4}-\d{2}", priority_month_text):
+                        priority_text = f"{priority_month_text}-01"
+                        day_known = False
 
                     if not ai_country or not ai_category or not priority_text:
                         ai_status = "Missing information: country, category, or priority date could not be identified."
@@ -227,6 +245,7 @@ def _(ai_form, date, json, os, requests):
                                 "country": "China",
                                 "category": ai_category,
                                 "priority_date": parsed_date.isoformat(),
+                                "day_known": day_known,
                             }
                             ai_status = "Successful interpretation."
                             ai_status_kind = "success"
@@ -243,17 +262,23 @@ def _(ai_form, date, json, os, requests):
             except Exception:
                 ai_status = "Temporary API failure: the AI response could not be read or validated."
                 ai_status_kind = "error"
-
     return ai_result, ai_status, ai_status_kind
 
 
 @app.cell
-def _(ai_result, ai_status, ai_status_kind, mo):
+def _(ai_result, ai_status, ai_status_kind, date, mo):
     if ai_result:
+        shown_date = date.fromisoformat(ai_result["priority_date"])
+        if ai_result.get("day_known", True):
+            date_display = shown_date.strftime("%B %d, %Y")
+        else:
+            # Only a month and year were stated, so day 1 is a calculation
+            # placeholder, not a reported fact. Say so instead of implying precision.
+            date_display = shown_date.strftime("%B %Y") + " (day not stated; month-level precision only)"
         ai_details = (
             f"<strong>Country:</strong> Mainland China &nbsp; "
             f"<strong>Category:</strong> EB-{ai_result['category'][2]} &nbsp; "
-            f"<strong>Priority date:</strong> {ai_result['priority_date']}"
+            f"<strong>Priority date:</strong> {date_display}"
         )
     else:
         ai_details = ""
@@ -275,11 +300,11 @@ def _(ai_result, ai_status, ai_status_kind, mo):
         """
     )
     ai_form_card = mo.vstack([ai_card, ai_status_card])
-    return ai_details, ai_status_card, ai_form_card
+    return (ai_form_card,)
 
 
 @app.cell
-def _(ai_form, mo, ai_form_card):
+def _(ai_form, ai_form_card, mo):
     mo.vstack(
         [
             mo.Html(
@@ -297,9 +322,31 @@ def _(ai_form, mo, ai_form_card):
 
 
 @app.cell
-def _(ai_result, date, mo, snapshot_rows):
-    default_category = ai_result["category"] if ai_result else "EB2"
-    ai_priority_text = ai_result["priority_date"] if ai_result else "2024-07-22"
+def _(mo):
+    # Holds the "last known good" manual-filter defaults, separate from ai_result
+    # itself. The widgets below only react to this state, which is only updated
+    # on a successful AI interpretation (see the next cell) -- so a failed AI
+    # submission can no longer silently reset filters the person already chose.
+    get_ai_defaults, set_ai_defaults = mo.state(
+        {"category": "EB2", "priority_date": "2024-07-22"}
+    )
+    return get_ai_defaults, set_ai_defaults
+
+
+@app.cell
+def _(ai_result, set_ai_defaults):
+    if ai_result:
+        set_ai_defaults(
+            {"category": ai_result["category"], "priority_date": ai_result["priority_date"]}
+        )
+    return
+
+
+@app.cell
+def _(date, get_ai_defaults, mo, snapshot_rows):
+    ai_defaults = get_ai_defaults()
+    default_category = ai_defaults["category"]
+    ai_priority_text = ai_defaults["priority_date"]
     ai_priority_date = date.fromisoformat(ai_priority_text)
 
     country = mo.ui.text(label="Country of chargeability", value="Mainland China", disabled=True)
@@ -324,7 +371,7 @@ def _(ai_result, date, mo, snapshot_rows):
 
 
 @app.cell
-def _(mo, country, category, priority_date, snapshot):
+def _(category, country, mo, priority_date, snapshot):
     mo.vstack(
         [
             mo.Html('<div class="vq-card"><div class="vq-section-title">Manual filters</div>'),
@@ -336,7 +383,7 @@ def _(mo, country, category, priority_date, snapshot):
 
 
 @app.cell
-def _(category, priority_date, snapshot, DATABASE, duckdb):
+def _(DATABASE, category, date, duckdb, priority_date, snapshot):
     query_con = duckdb.connect(DATABASE, read_only=True)
 
     selected_category = category.value
@@ -478,6 +525,33 @@ def _(category, priority_date, snapshot, DATABASE, duckdb):
         """,
         [selected_snapshot],
     ).fetchone()
+
+    # "Prior Years" applicants (a real number, but USCIS does not report their month)
+    # and disclosure-suppressed ("D") cells are excluded from the KPIs above because
+    # including them would require inventing a month or a number. Their real totals
+    # are looked up here so the app can disclose them instead of hiding them.
+    prior_years_row = query_con.execute(
+        """
+        SELECT pyi.pending_count
+        FROM prior_years_inventory pyi
+        JOIN visa_categories vc ON pyi.category_id = vc.category_id
+        WHERE vc.country = 'China' AND vc.category_code = ? AND pyi.snapshot_id = ?
+        """,
+        [selected_category, selected_snapshot],
+    ).fetchone()
+    prior_years_count = int(prior_years_row[0]) if prior_years_row else 0
+
+    suppressed_row = query_con.execute(
+        """
+        SELECT si.suppressed_cell_count
+        FROM suppressed_inventory si
+        JOIN visa_categories vc ON si.category_id = vc.category_id
+        WHERE vc.country = 'China' AND vc.category_code = ? AND si.snapshot_id = ?
+        """,
+        [selected_category, selected_snapshot],
+    ).fetchone()
+    suppressed_count = int(suppressed_row[0]) if suppressed_row else 0
+
     query_con.close()
 
     total_inventory = int(summary[0]) if summary[0] is not None else None
@@ -492,39 +566,37 @@ def _(category, priority_date, snapshot, DATABASE, duckdb):
         later_inventory = total_inventory - earlier_inventory - same_month_inventory
         if later_inventory < 0:
             later_inventory = 0
-
     return (
-        category,
-        selected_category,
-        selected_priority,
-        selected_priority_month,
-        selected_snapshot,
-        snapshot_metadata,
-        total_inventory,
-        earlier_inventory,
-        same_month_inventory,
-        later_inventory,
-        earlier_percentage,
         chart_data,
-        history_total_data,
+        earlier_inventory,
+        earlier_percentage,
         history_month_data,
-        rows_before_join,
-        joined_rows,
-        history_rows_before,
         history_rows_after_category,
         history_rows_after_snapshot,
+        history_rows_before,
+        history_total_data,
+        joined_rows,
+        later_inventory,
+        prior_years_count,
+        rows_before_join,
+        same_month_inventory,
+        selected_category,
+        selected_priority_month,
+        snapshot_metadata,
+        suppressed_count,
+        total_inventory,
     )
 
 
 @app.cell
 def _(
-    mo,
-    total_inventory,
     earlier_inventory,
-    same_month_inventory,
     earlier_percentage,
+    mo,
+    same_month_inventory,
     selected_category,
     selected_priority_month,
+    total_inventory,
 ):
     def fmt(value):
         return "N/A" if value is None else f"{value:,}"
@@ -566,11 +638,17 @@ def _(
             kpi_cards,
         ]
     )
-    return kpi_cards
+    return
 
 
 @app.cell
-def _(mo, earlier_inventory, same_month_inventory, later_inventory, total_inventory):
+def _(
+    earlier_inventory,
+    later_inventory,
+    mo,
+    same_month_inventory,
+    total_inventory,
+):
     if (
         earlier_inventory is None
         or same_month_inventory is None
@@ -611,13 +689,7 @@ def _(mo, earlier_inventory, same_month_inventory, later_inventory, total_invent
 
 
 @app.cell
-def _(
-    alt,
-    chart_data,
-    pd,
-    mo,
-    selected_priority_month,
-):
+def _(alt, chart_data, mo, pd, selected_priority_month):
     if chart_data.empty:
         main_chart = mo.Html(
             '<div class="vq-card"><div class="vq-meta">No distribution data is available for this selection.</div></div>'
@@ -705,7 +777,7 @@ def _(
 
 
 @app.cell
-def _(alt, history_total_data, history_month_data, pd, mo):
+def _(alt, history_month_data, history_total_data, mo, pd):
     history_total_frame = history_total_data.copy()
     history_month_frame = history_month_data.copy()
     history_total_frame["report_date"] = pd.to_datetime(history_total_frame["report_date"])
@@ -774,11 +846,20 @@ def _(alt, history_total_data, history_month_data, pd, mo):
         '<div class="vq-caption">Changes between reports are inventory differences, '
         'not approval counts. Missing records are not treated as zero.</div>'
     )
-    return total_chart, month_chart
+    return
 
 
 @app.cell
-def _(snapshot_metadata, mo, USCIS_URL, latest_report_date, snapshot_count):
+def _(
+    USCIS_URL,
+    latest_report_date,
+    mo,
+    prior_years_count,
+    selected_category,
+    snapshot_count,
+    snapshot_metadata,
+    suppressed_count,
+):
     if snapshot_metadata:
         report_name, report_date, source_url = snapshot_metadata
         report_date_text = report_date.isoformat()
@@ -805,6 +886,15 @@ def _(snapshot_metadata, mo, USCIS_URL, latest_report_date, snapshot_count):
                 <strong>USCIS data source:</strong>
                 <a href="{USCIS_URL}" target="_blank" rel="noopener">USCIS Immigration and Citizenship Data</a>
             </div>
+            <div class="vq-limitations" style="margin-top:12px;">
+                For this report and {selected_category}, USCIS also lists
+                <strong>{prior_years_count:,}</strong> pending applicants under "Prior Years"
+                (priority date before this report's earliest listed year, but no month given) and
+                <strong>{suppressed_count:,}</strong> cells marked "D" (withheld to prevent disclosing
+                personal information about a small number of applicants). Neither group is included in
+                the KPIs above, because doing so would require inventing a month or a number that
+                USCIS did not report.
+            </div>
             <div class="vq-meta" style="margin-top:12px;">
                 Latest available report date: {latest_report_date}. The app does not claim live data.
             </div>
@@ -828,12 +918,18 @@ def _(snapshot_metadata, mo, USCIS_URL, latest_report_date, snapshot_count):
     )
 
     mo.vstack([limitations, methodology])
-    return limitations, methodology
+    return
 
 
 @app.cell
-def _(mo, rows_before_join, joined_rows, history_rows_before, history_rows_after_category,
-      history_rows_after_snapshot):
+def _(
+    history_rows_after_category,
+    history_rows_after_snapshot,
+    history_rows_before,
+    joined_rows,
+    mo,
+    rows_before_join,
+):
     fixed_verification = mo.md(
         f"""
         **Fixed README verification scenario (November 2026, mainland China, EB-2)**
@@ -860,11 +956,11 @@ def _(mo, rows_before_join, joined_rows, history_rows_before, history_rows_after
         }
     )
     verification
-    return verification
+    return
 
 
 @app.cell
-def _(mo, GITHUB_URL, USCIS_URL):
+def _(GITHUB_URL, USCIS_URL, mo):
     footer = mo.Html(
         f"""
         <div class="vq-footer">
@@ -876,7 +972,7 @@ def _(mo, GITHUB_URL, USCIS_URL):
         """
     )
     footer
-    return footer
+    return
 
 
 if __name__ == "__main__":

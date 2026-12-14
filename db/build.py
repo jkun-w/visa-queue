@@ -62,6 +62,12 @@ def main():
     snapshot_rows = []
     category_rows = []
     inventory_rows = []
+    # "Prior Years" cells have a real total but no month, so they cannot go into
+    # pending_inventory without inventing a month. "D" cells are disclosure-suppressed
+    # by USCIS and have no real number at all. Both are tracked separately below so
+    # they can be disclosed honestly instead of silently dropped.
+    prior_years_totals = {}
+    suppressed_counts = {}
     source_rows_examined = 0
     converted_or_skipped = 0
 
@@ -97,11 +103,16 @@ def main():
             )
 
             for column in range(5, sheet.max_column + 1):
+                header_text = str(sheet.cell(4, column).value).strip()
+                is_prior_years_column = header_text == "Priority Date Year - Prior Years"
                 year = year_from_header(sheet.cell(4, column).value)
                 value = sheet.cell(row_number, column).value
 
                 if isinstance(value, (int, float)) and value >= 0:
                     if year is None:
+                        if is_prior_years_column:
+                            key = (snapshot_id, category_code)
+                            prior_years_totals[key] = prior_years_totals.get(key, 0) + int(value)
                         converted_or_skipped += 1
                         continue
 
@@ -114,6 +125,9 @@ def main():
                         )
                     )
                 else:
+                    if str(value).strip() == "D":
+                        key = (snapshot_id, category_code)
+                        suppressed_counts[key] = suppressed_counts.get(key, 0) + 1
                     converted_or_skipped += 1
 
     unique_categories = {}
@@ -156,6 +170,28 @@ def main():
         )
         """
     )
+    con.execute(
+        """
+        CREATE TABLE prior_years_inventory (
+            snapshot_id INTEGER NOT NULL,
+            category_id INTEGER NOT NULL,
+            pending_count INTEGER NOT NULL,
+            FOREIGN KEY (snapshot_id) REFERENCES inventory_snapshots(snapshot_id),
+            FOREIGN KEY (category_id) REFERENCES visa_categories(category_id)
+        )
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE suppressed_inventory (
+            snapshot_id INTEGER NOT NULL,
+            category_id INTEGER NOT NULL,
+            suppressed_cell_count INTEGER NOT NULL,
+            FOREIGN KEY (snapshot_id) REFERENCES inventory_snapshots(snapshot_id),
+            FOREIGN KEY (category_id) REFERENCES visa_categories(category_id)
+        )
+        """
+    )
 
     for snapshot in snapshot_rows:
         con.execute("INSERT INTO inventory_snapshots VALUES (?, ?, ?, ?)", snapshot)
@@ -184,6 +220,18 @@ def main():
             ),
         )
 
+    for (snapshot_id, category_code), pending_count in prior_years_totals.items():
+        con.execute(
+            "INSERT INTO prior_years_inventory VALUES (?, ?, ?)",
+            (snapshot_id, category_id_map[category_code], pending_count),
+        )
+
+    for (snapshot_id, category_code), suppressed_cell_count in suppressed_counts.items():
+        con.execute(
+            "INSERT INTO suppressed_inventory VALUES (?, ?, ?)",
+            (snapshot_id, category_id_map[category_code], suppressed_cell_count),
+        )
+
     snapshot_count = con.execute(
         "SELECT COUNT(*) FROM inventory_snapshots"
     ).fetchone()[0]
@@ -193,6 +241,12 @@ def main():
     inventory_count = con.execute(
         "SELECT COUNT(*) FROM pending_inventory"
     ).fetchone()[0]
+    prior_years_row_count = con.execute(
+        "SELECT COUNT(*) FROM prior_years_inventory"
+    ).fetchone()[0]
+    suppressed_row_count = con.execute(
+        "SELECT COUNT(*) FROM suppressed_inventory"
+    ).fetchone()[0]
     con.close()
 
     print(f"Source Excel files: {len(SNAPSHOTS)}")
@@ -201,6 +255,8 @@ def main():
     print(f"Created snapshots: {snapshot_count}")
     print(f"Created categories: {category_count}")
     print(f"Created pending inventory rows: {inventory_count}")
+    print(f"Created prior-years inventory rows: {prior_years_row_count}")
+    print(f"Created suppressed-cell rows: {suppressed_row_count}")
     print(f"Database: {DATABASE}")
 
 
