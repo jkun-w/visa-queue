@@ -80,50 +80,7 @@ I will also check for duplicate records, missing values, and incorrect aggregati
 
 ### 7. Going Further (P1)
 
-Beyond the minimum product requirements, I plan to attempt a historical inventory comparison feature using multiple USCIS reporting snapshots.
-
-This feature will allow users to:
-
-- Compare EB-2 and EB-3 pending inventory distributions.
-- Track changes in pending inventory associated with a specific priority-date month across available reporting periods.
-- Visualize historical inventory changes using Altair.
-
-If time and data availability permit, I will also incorporate historical Visa Bulletin data published by the U.S. Department of State to compare Final Action Dates and Dates for Filing between EB-2 and EB-3.
-
-Additional data source:
-
-[U.S. Department of State — Visa Bulletin](https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin.html)
-
-The product will clearly distinguish changes in pending inventory from actual approval counts, since inventory changes may also reflect new filings, withdrawals, denials, category transfers, or other factors.
-
-As a potential future extension, I would like to explore scenario-based visa bulletin projections. However, predicting future cutoff dates or individual green card approval dates will not be a requirement for the initial product.
-
-## External user testing
-
-The first external test was completed on December 6, 2026.
-
-- Role: Employment-based green card applicant.
-- Task: Enter the situation “EB-2 priority date is July 22, 2024 and I was born in China” and use the AI interpretation.
-- User request: “EB-2 priority date is July 22, 2020 and I was born in China.”
-- Feedback: The original live test showed “AI status: No AI interpretation requested. Nothing changes.”
-- Issue: The first deployed version used an interaction pattern that did not update in the tester's browser.
-- Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
-- Second verification: After changing the model route to `openrouter/auto`, the live AI form successfully returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2024-07-22'}` for the test situation.
-- Follow-up check after the tester's report: Submitting their July 22, 2020 example returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2020-07-22'}` and the earlier-month count changed to 636 (15.8% of 4,038).
-
-## Historical inventory comparison
-
-The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
-
-## SQL join and AI step
-
-The interactive summary and historical comparisons use parameterized SQL JOINs in [app.py](./app.py). The JOIN connects `pending_inventory` to `visa_categories` and `inventory_snapshots`, and user-selected values are passed as query parameters.
-
-The AI step in [app.py](./app.py) sends the user's natural-language text to OpenRouter and validates the returned country, preference category, and priority date before updating the manual filters. It does not calculate or generate immigration statistics; all displayed totals come from DuckDB.
-
-## Verification
-
-For the November 2026 snapshot, China EB-2, and priority dates earlier than July 2024, the joined SQL result and a separate Python calculation both returned **7,493** pending applications. The JOIN retained **217 rows before** and **217 rows after**. The independent Python check examined 196 rows in the China worksheet; its diagnostic counted 219 rows or cell values outside the selected category, date, and numeric scope.
+See the standalone [Going Further (P1)](#going-further-p1) section near the end of this README.
 
 ## How to use it
 
@@ -143,3 +100,59 @@ The generated DuckDB file is ignored by Git and can be rebuilt with the command 
 ### Render deployment
 
 The repository's `render.yaml` defines the free Render web service. Its build command installs dependencies and rebuilds the database; its start command runs `app.py`. Configure `OPENROUTER_API_KEY` as a secret environment variable in Render. The free instance can spin down while idle, so the first request after inactivity may take longer.
+
+## The person who tried it
+
+The first external test was completed on December 6, 2026.
+
+- Role: Employment-based green card applicant.
+- Task: Enter the situation “EB-2 priority date is July 22, 2024 and I was born in China” and use the AI interpretation.
+- User request: “EB-2 priority date is July 22, 2020 and I was born in China.”
+- Feedback: The original live test showed “AI status: No AI interpretation requested. Nothing changes.”
+- Issue: The first deployed version used an interaction pattern that did not update in the tester's browser.
+- Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
+- Second verification: After changing the model route to `openrouter/auto`, the live AI form successfully returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2024-07-22'}` for the test situation.
+- Follow-up check after the tester's report: Submitting their July 22, 2020 example returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2020-07-22'}` and the earlier-month count changed to 636 (15.8% of 4,038).
+- **Correction (added during a later audit):** that 636 figure came from an earlier version of the code and database. Re-running the exact same July 22, 2020, mainland China EB-2 scenario with the current code and the current three-snapshot database (`uv run python db/build.py` then `uv run marimo run app.py`) gives **604** earlier-month applications (8.1% of 7,493 known pending), not 636. Two things changed: (1) the earlier code compared exact calendar days instead of truncating to the priority-date month, so it incorrectly counted the tester's own July 2020 applications (44) as "earlier"; and (2) the known-pending total itself grew from 4,038 to 7,493 once more USCIS snapshots were added for the historical-comparison feature. The date-truncation bug is fixed, so the app's earlier/same-month/later counts are now always computed from the same month-level comparison used in [`db/verify.py`](./db/verify.py).
+
+## How I know these numbers are right
+
+For the November 2026 snapshot, China EB-2, and priority dates earlier than July 2024, the joined SQL result and a separate Python calculation both returned **7,493** pending applications. The JOIN retained **217 rows before** and **217 rows after**. The independent Python check examined 196 rows in the China worksheet; its diagnostic counted 219 rows or cell values outside the selected category, date, and numeric scope.
+
+## SQL join and AI step
+
+The interactive summary and historical comparisons use parameterized SQL JOINs in [app.py](./app.py). The JOIN connects `pending_inventory` to `visa_categories` and `inventory_snapshots`, and user-selected values are passed as query parameters.
+
+The AI step in [app.py](./app.py) sends the user's natural-language text to OpenRouter and validates the returned country, preference category, and priority date before updating the manual filters. It does not calculate or generate immigration statistics; all displayed totals come from DuckDB.
+
+## The verification question
+
+The real question this product answers is: **"If my mainland China EB-2 priority date is July 22, 2024, how many pending applicants have an earlier priority-date month than me?"**
+
+For the latest USCIS snapshot (November 2026), the app's answer is **7,493** — this happens to be the entire known pending inventory for that category and snapshot, meaning every pending mainland China EB-2 application currently reported has a priority-date month earlier than July 2024. This number is cross-checked two independent ways — a SQL JOIN and a separate Python calculation on the normalized source data — and matches (see "How I know these numbers are right" above). Anyone can reproduce it with `uv run python db/verify.py`.
+
+Asking the same question with an earlier priority date, July 22, 2020, currently returns **604** (8.1% of 7,493 known pending). See the correction note under "The person who tried it" for why an earlier live test of this exact question returned a different, incorrect number (636), and why that difference does not mean the current number is unverified.
+
+## Historical inventory comparison
+
+The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
+
+## Going Further (P1)
+
+Beyond the minimum product requirements, I plan to attempt a historical inventory comparison feature using multiple USCIS reporting snapshots.
+
+This feature will allow users to:
+
+- Compare EB-2 and EB-3 pending inventory distributions.
+- Track changes in pending inventory associated with a specific priority-date month across available reporting periods.
+- Visualize historical inventory changes using Altair.
+
+If time and data availability permit, I will also incorporate historical Visa Bulletin data published by the U.S. Department of State to compare Final Action Dates and Dates for Filing between EB-2 and EB-3.
+
+Additional data source:
+
+[U.S. Department of State — Visa Bulletin](https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin.html)
+
+The product will clearly distinguish changes in pending inventory from actual approval counts, since inventory changes may also reflect new filings, withdrawals, denials, category transfers, or other factors.
+
+As a potential future extension, I would like to explore scenario-based visa bulletin projections. However, predicting future cutoff dates or individual green card approval dates will not be a requirement for the initial product.
