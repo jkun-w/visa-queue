@@ -207,9 +207,9 @@ def _(ai_form, date, html, json, os, re, requests):
                     },
                     json={
                         # Configurable via OPENROUTER_MODEL so the model can be swapped
-                        # without a code change; defaults to a model verified to work
-                        # with this deployment's API key.
-                        "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
+                        # without a code change; defaults to the only model allowed by
+                        # the course's shared OpenRouter class key.
+                        "model": os.getenv("OPENROUTER_MODEL", "deepseek/deepseek-v4.1-flash-1017"),
                         "messages": [
                             {"role": "system", "content": prompt},
                             {"role": "user", "content": text},
