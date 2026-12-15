@@ -134,6 +134,7 @@ def _(DATABASE, GITHUB_URL, duckdb, mo):
         </div>
         """
     )
+    brand_header
     return latest_report_date, snapshot_count, snapshot_rows
 
 
@@ -152,6 +153,7 @@ def _(latest_report_date, mo, snapshot_count):
         </div>
         """
     )
+    intro
     return
 
 
@@ -321,18 +323,16 @@ def _(ai_result, ai_status, ai_status_kind, date, mo):
 
 @app.cell
 def _(ai_form, ai_form_card, mo):
-    mo.vstack(
-        [
-            mo.Html(
-                '<div class="vq-card" style="padding:0; overflow:hidden;">'
-                '<div class="vq-ai-header">Describe your situation</div>'
-                '<div style="padding:20px;">'
-            ),
-            ai_form,
-            ai_form_card,
-            mo.Html("</div>"),
-            mo.Html("</div>"),
-        ]
+    mo.Html(
+        f"""
+        <div class="vq-card vq-ai-card" style="padding:0; overflow:hidden;">
+            <div class="vq-ai-header">Describe your situation</div>
+            <div style="padding:20px;">
+                {ai_form}
+                {ai_form_card}
+            </div>
+        </div>
+        """
     )
     return
 
@@ -388,12 +388,14 @@ def _(date, get_ai_defaults, mo, snapshot_rows):
 
 @app.cell
 def _(category, country, mo, priority_date, snapshot):
-    mo.vstack(
-        [
-            mo.Html('<div class="vq-card"><div class="vq-section-title">Manual filters</div>'),
-            mo.hstack([country, category, priority_date, snapshot], widths="equal", wrap=True),
-            mo.Html("</div>"),
-        ]
+    filters_row = mo.hstack([country, category, priority_date, snapshot], widths="equal", wrap=True)
+    mo.Html(
+        f"""
+        <div class="vq-card">
+            <div class="vq-section-title">Manual filters</div>
+            {filters_row}
+        </div>
+        """
     )
     return
 
@@ -759,8 +761,13 @@ def _(
 @app.cell
 def _(alt, chart_data, mo, pd, selected_priority_month):
     if chart_data.empty:
-        main_chart = mo.Html(
-            '<div class="vq-card"><div class="vq-meta">No distribution data is available for this selection.</div></div>'
+        rendered_chart_card = mo.Html(
+            """
+            <div class="vq-card" style="margin-top:16px;">
+                <div class="vq-section-title">Priority-date inventory distribution</div>
+                <div class="vq-meta">No distribution data is available for this selection.</div>
+            </div>
+            """
         )
     else:
         chart_frame = chart_data.copy()
@@ -831,22 +838,20 @@ def _(alt, chart_data, mo, pd, selected_priority_month):
             .encode(x="priority_date:T", text="label:N")
         )
         main_chart = chart + selected_annotation + selected_label
+        rendered_chart_card = mo.Html(
+            f"""
+            <div class="vq-card" style="margin-top:16px;">
+                <div class="vq-section-title">Priority-date inventory distribution</div>
+                {mo.vstack([main_chart])}
+                <div class="vq-caption">Full available priority-date range for the selected report and category.
+                The selected month is marked in amber. Each bar is an exact reported month; the "Prior Years"
+                aggregate (no month given by USCIS) is not shown here -- see the Sources and limitations
+                section below for the Prior Years and suppressed-cell totals.</div>
+            </div>
+            """
+        )
 
-    mo.vstack(
-        [
-            mo.Html(
-                '<div class="vq-card" style="margin-top:16px;">'
-                '<div class="vq-section-title">Priority-date inventory distribution</div>'
-            ),
-            main_chart,
-            mo.Html(
-                '<div class="vq-caption">Full available priority-date range for the selected report and category. '
-                'The selected month is marked in amber. Each bar is an exact reported month; the "Prior Years" '
-                "aggregate (no month given by USCIS) is not shown here -- see the Candidate methodology v2 "
-                "section above for that figure.</div></div>"
-            ),
-        ]
-    )
+    rendered_chart_card
     return
 
 
@@ -923,12 +928,22 @@ def _(alt, history_month_data, history_total_data, mo, pd):
             # Full-width, one-per-row charts render correctly at every width.
             mo.vstack(
                 [
-                    mo.Html('<div class="vq-card"><div class="vq-section-title">Total known inventory</div>'),
-                    total_chart,
-                    mo.Html("</div>"),
-                    mo.Html('<div class="vq-card" style="margin-top:16px;"><div class="vq-section-title">Selected priority-date month</div>'),
-                    month_chart,
-                    mo.Html("</div>"),
+                    mo.Html(
+                        f"""
+                        <div class="vq-card">
+                            <div class="vq-section-title">Total known inventory</div>
+                            {mo.vstack([total_chart])}
+                        </div>
+                        """
+                    ),
+                    mo.Html(
+                        f"""
+                        <div class="vq-card" style="margin-top:16px;">
+                            <div class="vq-section-title">Selected priority-date month</div>
+                            {mo.vstack([month_chart])}
+                        </div>
+                        """
+                    ),
                 ],
                 gap=0,
             ),
