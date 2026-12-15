@@ -267,7 +267,16 @@ def _(ai_form, date, html, json, os, re, requests):
                             ai_status_kind = "error"
             except requests.exceptions.HTTPError as error:
                 status_code = error.response.status_code if error.response is not None else "unknown"
-                ai_status = f"Temporary API failure: OpenRouter returned HTTP {status_code}."
+                # Include OpenRouter's own error message (escaped, truncated) so a 4xx/5xx
+                # can be diagnosed from the UI without needing server log access.
+                detail = ""
+                if error.response is not None:
+                    try:
+                        detail = str(error.response.json().get("error", {}).get("message", ""))
+                    except Exception:
+                        detail = error.response.text
+                    detail = html.escape(detail[:300])
+                ai_status = f"Temporary API failure: OpenRouter returned HTTP {status_code}.{' Detail: ' + detail if detail else ''}"
                 ai_status_kind = "error"
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
                 ai_status = "Temporary API failure: OpenRouter could not be reached."
