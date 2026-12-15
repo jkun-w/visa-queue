@@ -67,6 +67,9 @@ def _():
         .vq-footer { color: var(--muted); border-top: 1px solid var(--border); padding: 20px 2px 8px 2px; margin-top: 8px; }
         .vq-segment { height: 18px; width: 100%; display: flex; overflow: hidden; border-radius: 999px; background: #E2E8F0; }
         .vq-segment span { height: 100%; display: block; }
+        /* Long raw USCIS source-file URLs must break instead of forcing the
+           card (and the whole page) to scroll horizontally on narrow screens. */
+        .vq-card a, .vq-limitations a { overflow-wrap: anywhere; word-break: break-word; }
         @media (max-width: 700px) {
             .vq-header { padding: 18px; }
             .vq-intro h1 { font-size: 28px; }
@@ -131,6 +134,7 @@ def _(DATABASE, GITHUB_URL, duckdb, mo):
         </div>
         """
     )
+    brand_header
     return latest_report_date, snapshot_count, snapshot_rows
 
 
@@ -149,6 +153,7 @@ def _(latest_report_date, mo, snapshot_count):
         </div>
         """
     )
+    intro
     return
 
 
@@ -201,7 +206,10 @@ def _(ai_form, date, html, json, os, re, requests):
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": "openrouter/auto",
+                        # Configurable via OPENROUTER_MODEL so the model can be swapped
+                        # without a code change; defaults to a model verified to work
+                        # with this deployment's API key.
+                        "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
                         "messages": [
                             {"role": "system", "content": prompt},
                             {"role": "user", "content": text},
@@ -315,18 +323,16 @@ def _(ai_result, ai_status, ai_status_kind, date, mo):
 
 @app.cell
 def _(ai_form, ai_form_card, mo):
-    mo.vstack(
-        [
-            mo.Html(
-                '<div class="vq-card" style="padding:0; overflow:hidden;">'
-                '<div class="vq-ai-header">Describe your situation</div>'
-                '<div style="padding:20px;">'
-            ),
-            ai_form,
-            ai_form_card,
-            mo.Html("</div>"),
-            mo.Html("</div>"),
-        ]
+    mo.Html(
+        f"""
+        <div class="vq-card vq-ai-card" style="padding:0; overflow:hidden;">
+            <div class="vq-ai-header">Describe your situation</div>
+            <div style="padding:20px;">
+                {ai_form}
+                {ai_form_card}
+            </div>
+        </div>
+        """
     )
     return
 
@@ -382,12 +388,14 @@ def _(date, get_ai_defaults, mo, snapshot_rows):
 
 @app.cell
 def _(category, country, mo, priority_date, snapshot):
-    mo.vstack(
-        [
-            mo.Html('<div class="vq-card"><div class="vq-section-title">Manual filters</div>'),
-            mo.hstack([country, category, priority_date, snapshot], widths="equal", wrap=True),
-            mo.Html("</div>"),
-        ]
+    filters_row = mo.hstack([country, category, priority_date, snapshot], widths="equal", wrap=True)
+    mo.Html(
+        f"""
+        <div class="vq-card">
+            <div class="vq-section-title">Manual filters</div>
+            {filters_row}
+        </div>
+        """
     )
     return
 
@@ -753,8 +761,13 @@ def _(
 @app.cell
 def _(alt, chart_data, mo, pd, selected_priority_month):
     if chart_data.empty:
-        main_chart = mo.Html(
-            '<div class="vq-card"><div class="vq-meta">No distribution data is available for this selection.</div></div>'
+        rendered_chart_card = mo.Html(
+            """
+            <div class="vq-card" style="margin-top:16px;">
+                <div class="vq-section-title">Priority-date inventory distribution</div>
+                <div class="vq-meta">No distribution data is available for this selection.</div>
+            </div>
+            """
         )
     else:
         chart_frame = chart_data.copy()
@@ -780,7 +793,11 @@ def _(alt, chart_data, mo, pd, selected_priority_month):
                 y=alt.Y(
                     "pending_count:Q",
                     title="Known pending applications",
-                    axis=alt.Axis(format="~s"),
+                    # Plain comma-separated integers, not "~s" SI-prefix
+                    # formatting: when every value on this axis is 0 (a real,
+                    # valid "known pending = 0" month), Vega's "~s" formatter
+                    # renders the tick label as the text "NaN" instead of "0".
+                    axis=alt.Axis(format=",d"),
                 ),
                 color=alt.Color(
                     "relationship:N",
@@ -821,20 +838,20 @@ def _(alt, chart_data, mo, pd, selected_priority_month):
             .encode(x="priority_date:T", text="label:N")
         )
         main_chart = chart + selected_annotation + selected_label
+        rendered_chart_card = mo.Html(
+            f"""
+            <div class="vq-card" style="margin-top:16px;">
+                <div class="vq-section-title">Priority-date inventory distribution</div>
+                {mo.vstack([main_chart])}
+                <div class="vq-caption">Full available priority-date range for the selected report and category.
+                The selected month is marked in amber. Each bar is an exact reported month; the "Prior Years"
+                aggregate (no month given by USCIS) is not shown here -- see the Sources and limitations
+                section below for the Prior Years and suppressed-cell totals.</div>
+            </div>
+            """
+        )
 
-    mo.vstack(
-        [
-            mo.Html(
-                '<div class="vq-card" style="margin-top:16px;">'
-                '<div class="vq-section-title">Priority-date inventory distribution</div>'
-            ),
-            main_chart,
-            mo.Html(
-                '<div class="vq-caption">Full available priority-date range for the selected report and category. '
-                'The selected month is marked in amber.</div></div>'
-            ),
-        ]
-    )
+    rendered_chart_card
     return
 
 
@@ -855,7 +872,7 @@ def _(alt, history_month_data, history_total_data, mo, pd):
         .mark_line(point=True)
         .encode(
             x=alt.X("report_date:T", title="USCIS report date", axis=alt.Axis(format="%b %Y")),
-            y=alt.Y("total_pending:Q", title="Known pending", axis=alt.Axis(format="~s")),
+            y=alt.Y("total_pending:Q", title="Known pending", axis=alt.Axis(format=",d")),
             color=alt.Color("category_code:N", title="Category", scale=category_scale),
             tooltip=[
                 alt.Tooltip("report_date:T", title="Report date", format="%B %Y"),
@@ -871,7 +888,16 @@ def _(alt, history_month_data, history_total_data, mo, pd):
         .mark_line(point=True)
         .encode(
             x=alt.X("report_date:T", title="USCIS report date", axis=alt.Axis(format="%b %Y")),
-            y=alt.Y("month_pending:Q", title="Selected-month pending", axis=alt.Axis(format="~s")),
+            y=alt.Y(
+                "month_pending:Q",
+                title="Selected-month pending",
+                # Plain comma-separated integers, not "~s": with the current
+                # selection (e.g. July 2024 for EB-2/China) every historical
+                # snapshot reports 0 for this exact month, and Vega's "~s"
+                # SI-prefix formatter renders that all-zero axis as "NaN"
+                # instead of "0".
+                axis=alt.Axis(format=",d"),
+            ),
             color=alt.Color("category_code:N", title="Category", scale=category_scale),
             tooltip=[
                 alt.Tooltip("report_date:T", title="Report date", format="%B %Y"),
@@ -882,31 +908,50 @@ def _(alt, history_month_data, history_total_data, mo, pd):
         .properties(height=280, width="container")
     )
 
-    mo.Html('<div class="vq-section-title" style="margin-top:24px;">Historical inventory comparison</div>')
-    mo.hstack(
+    # A marimo cell only displays its LAST expression. The title, the two
+    # charts, and the caption below are combined into one mo.vstack so that
+    # all four pieces actually render (previously only the caption showed).
+    mo.vstack(
         [
+            mo.Html('<div class="vq-section-title" style="margin-top:24px;">Historical inventory comparison</div>'),
+            mo.Html(
+                '<div class="vq-caption">Methodology: <code>monthly_known_inventory_v1</code> '
+                "for both charts below (explicit reported months only, summed across every "
+                "available report date; excludes Prior Years and suppressed cells).</div>"
+            ),
+            # Stacked one-per-row rather than side-by-side: a two-column
+            # mo.hstack never reliably reflows to a narrow phone width (its
+            # flex children have no minimum width), which was squeezing each
+            # Vega chart's "container" measurement down to an unusably small
+            # size on mobile -- clipped axis titles, and in one case a
+            # degenerate axis showing "NaN" instead of real tick values.
+            # Full-width, one-per-row charts render correctly at every width.
             mo.vstack(
                 [
-                    mo.Html('<div class="vq-card"><div class="vq-section-title">Total known inventory</div>'),
-                    total_chart,
-                    mo.Html("</div>"),
-                ]
+                    mo.Html(
+                        f"""
+                        <div class="vq-card">
+                            <div class="vq-section-title">Total known inventory</div>
+                            {mo.vstack([total_chart])}
+                        </div>
+                        """
+                    ),
+                    mo.Html(
+                        f"""
+                        <div class="vq-card" style="margin-top:16px;">
+                            <div class="vq-section-title">Selected priority-date month</div>
+                            {mo.vstack([month_chart])}
+                        </div>
+                        """
+                    ),
+                ],
+                gap=0,
             ),
-            mo.vstack(
-                [
-                    mo.Html('<div class="vq-card"><div class="vq-section-title">Selected priority-date month</div>'),
-                    month_chart,
-                    mo.Html("</div>"),
-                ]
+            mo.Html(
+                '<div class="vq-caption">Changes between reports are inventory differences, '
+                "not approval counts. Missing records are not treated as zero.</div>"
             ),
-        ],
-        widths="equal",
-        wrap=True,
-        gap=1,
-    )
-    mo.Html(
-        '<div class="vq-caption">Changes between reports are inventory differences, '
-        'not approval counts. Missing records are not treated as zero.</div>'
+        ]
     )
     return
 
