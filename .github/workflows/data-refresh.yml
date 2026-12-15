@@ -1,0 +1,107 @@
+name: Data Refresh (USCIS EB Inventory)
+
+# Minimal automated data-refresh workflow (VisaQueue Stage D).
+#
+# What this does:
+#   1. Checks the live USCIS data library for new or revised
+#      eb_inventory_*.xlsx reports (db/fetch_inventory.py).
+#   2. Downloads and builds+validates a candidate database from them
+#      (db/refresh.py, reusing the same checks as db/build.py).
+#   3. If validation passes and there is new data, opens (or updates) a
+#      "Data Update" pull request for a human to review and merge.
+#   4. If there is nothing new, this is a clean no-op: no commit, no PR.
+#   5. If validation fails for any reason, db/refresh.py guarantees the
+#      existing db/sources.json, db/data/, and db/database.duckdb are left
+#      untouched -- this workflow then simply fails (red X in the Actions
+#      tab) so the failure is visible, with the last verified dataset
+#      preserved.
+#
+# This workflow never merges, deploys, or auto-approves anything. A human
+# (the project owner) reviews and merges the Data Update PR separately.
+
+on:
+  schedule:
+    # 11:00 UTC daily. USCIS publishes this report roughly monthly, so a
+    # daily check is far more often than needed, but is cheap (one GET
+    # request) and guarantees a new report is never missed for long.
+    - cron: "0 11 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run automated data refresh
+        id: refresh
+        run: |
+          set -o pipefail
+          uv run python db/refresh.py 2>&1 | tee refresh_output.log
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build pull request description
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          {
+            echo "## Automated USCIS EB inventory data update"
+            echo
+            echo "Opened automatically by \`.github/workflows/data-refresh.yml\`."
+            echo "The new report(s) below already passed every existing data-quality"
+            echo "check in \`db/build.py\` (the same checks the manual refresh and"
+            echo "regression tests use) before this PR was opened."
+            echo
+            echo "**This PR is never auto-merged.** Please review the refresh log,"
+            echo "confirm the \`db/sources.json\` and \`db/data/*.xlsx\` changes look"
+            echo "correct, then merge manually. Merging will make Render rebuild"
+            echo "\`db/database.duckdb\` from these files on the next deploy."
+            echo
+            echo "### Refresh log"
+            echo
+            echo '```'
+            cat refresh_output.log
+            echo '```'
+          } > pr_body.md
+
+      - name: Create or update Data Update pull request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "Data update: new USCIS EB inventory report(s)"
+          branch: data-refresh/automated-update
+          base: main
+          delete-branch: true
+          title: "Automated data update: new USCIS EB inventory report(s)"
+          body-path: pr_body.md
+          labels: |
+            data-update
+            automated
+          add-paths: |
+            db/sources.json
+            db/data/*.xlsx
