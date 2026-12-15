@@ -275,7 +275,7 @@ def _(ai_form, date, html, json, os, re, requests):
                         detail = str(error.response.json().get("error", {}).get("message", ""))
                     except Exception:
                         detail = error.response.text
-                    detail = html.escape(detail[:300])
+                    detail = html.escape(detail[:600])
                 ai_status = f"Temporary API failure: OpenRouter returned HTTP {status_code}.{' Detail: ' + detail if detail else ''}"
                 ai_status_kind = "error"
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
