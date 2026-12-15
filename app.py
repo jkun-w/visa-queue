@@ -204,7 +204,10 @@ def _(ai_form, date, html, json, os, re, requests):
                         "Content-Type": "application/json",
                     },
                     json={
-                        "model": "openrouter/auto",
+                        # Configurable via OPENROUTER_MODEL so the model can be swapped
+                        # without a code change; defaults to a model verified to work
+                        # with this deployment's API key.
+                        "model": os.getenv("OPENROUTER_MODEL", "openai/gpt-4o-mini"),
                         "messages": [
                             {"role": "system", "content": prompt},
                             {"role": "user", "content": text},
