@@ -116,9 +116,11 @@ def _(DATABASE, GITHUB_URL, duckdb, mo):
     ).fetchall()
     snapshot_count = len(snapshot_rows)
     latest_snapshot = snapshot_rows[0] if snapshot_rows else None
+    earliest_snapshot = snapshot_rows[-1] if snapshot_rows else None
     snapshot_con.close()
 
     latest_report_date = latest_snapshot[2].isoformat() if latest_snapshot else "Unavailable"
+    earliest_report_date = earliest_snapshot[2].isoformat() if earliest_snapshot else "Unavailable"
     brand_header = mo.Html(
         f"""
         <div class="vq-header">
@@ -135,7 +137,7 @@ def _(DATABASE, GITHUB_URL, duckdb, mo):
         """
     )
     brand_header
-    return latest_report_date, snapshot_count, snapshot_rows
+    return earliest_report_date, latest_report_date, snapshot_count, snapshot_rows
 
 
 @app.cell
@@ -332,7 +334,9 @@ def _(ai_result, ai_status, ai_status_kind, date, mo):
 
 @app.cell
 def _(ai_form, ai_form_card, mo):
-    mo.Html(
+    # Computed here (not displayed directly) so a later cell can place this
+    # card side by side with Manual filters on desktop and stacked on mobile.
+    ai_section = mo.Html(
         f"""
         <div class="vq-card vq-ai-card" style="padding:0; overflow:hidden;">
             <div class="vq-ai-header">Describe your situation</div>
@@ -343,7 +347,7 @@ def _(ai_form, ai_form_card, mo):
         </div>
         """
     )
-    return
+    return (ai_section,)
 
 
 @app.cell
@@ -382,14 +386,17 @@ def _(date, get_ai_defaults, mo, snapshot_rows):
     )
     priority_date = mo.ui.date(label="Priority date", value=ai_priority_date)
 
+    # The dropdown must show the actual reported date (e.g. "November 9, 2026"),
+    # not the source Excel filename, so a person can recognize a report without
+    # knowing USCIS's internal file-naming conventions.
     snapshot_options = {}
     for snapshot_id, snapshot_report_name, snapshot_report_date, snapshot_source_url in snapshot_rows:
-        snapshot_options[snapshot_report_name] = snapshot_id
+        snapshot_options[snapshot_report_date.strftime("%B %d, %Y")] = snapshot_id
 
-    latest_name = snapshot_rows[0][1] if snapshot_rows else None
+    latest_label = snapshot_rows[0][2].strftime("%B %d, %Y") if snapshot_rows else None
     snapshot = mo.ui.dropdown(
         options=snapshot_options,
-        value=latest_name,
+        value=latest_label,
         label="Inventory snapshot",
     )
     return category, country, priority_date, snapshot
@@ -398,7 +405,9 @@ def _(date, get_ai_defaults, mo, snapshot_rows):
 @app.cell
 def _(category, country, mo, priority_date, snapshot):
     filters_row = mo.hstack([country, category, priority_date, snapshot], widths="equal", wrap=True)
-    mo.Html(
+    # Computed here (not displayed directly) so a later cell can place this
+    # card side by side with the AI card on desktop and stacked on mobile.
+    filters_section = mo.Html(
         f"""
         <div class="vq-card">
             <div class="vq-section-title">Manual filters</div>
@@ -406,6 +415,15 @@ def _(category, country, mo, priority_date, snapshot):
         </div>
         """
     )
+    return (filters_section,)
+
+
+@app.cell
+def _(ai_section, filters_section, mo):
+    # Side by side on desktop, stacked on mobile -- same equal-width, wrapping
+    # hstack pattern already used (and already verified on mobile) for the
+    # four KPI cards and the four manual-filter fields above.
+    mo.hstack([ai_section, filters_section], widths="equal", wrap=True, gap=1, align="start")
     return
 
 
@@ -1024,6 +1042,7 @@ def _(
     data_consistency_issue,
     earlier_incl_prior_years,
     earlier_share_incl_prior_years,
+    earliest_report_date,
     later_inventory,
     latest_report_date,
     mo,
@@ -1038,10 +1057,12 @@ def _(
 ):
     if snapshot_metadata:
         report_name, report_date, source_url = snapshot_metadata
-        report_date_text = report_date.isoformat()
+        # Readable date first (what a person recognizes), filename second
+        # (kept for technical traceability/reproducibility).
+        report_date_text = report_date.strftime("%B %d, %Y")
+        report_label = f"{report_date_text} ({report_name})"
     else:
-        report_name = "Unavailable"
-        report_date_text = "Unavailable"
+        report_label = "Unavailable"
         source_url = USCIS_URL
 
     limitations = mo.Html(
@@ -1054,9 +1075,10 @@ def _(
                 establish an exact position or predict an individual waiting time.
             </div>
             <div style="margin-top:12px;">
-                <strong>Selected report:</strong> {report_name}<br>
-                <strong>Report date:</strong> {report_date_text}<br>
-                <strong>Available snapshots:</strong> {snapshot_count}<br>
+                <strong>Selected report:</strong> {report_label}<br>
+                <strong>Latest loaded report:</strong> {latest_report_date}<br>
+                <strong>Earliest loaded report:</strong> {earliest_report_date}<br>
+                <strong>Verified snapshots:</strong> {snapshot_count}<br>
                 <strong>Selected direct source:</strong>
                 <a href="{source_url}" target="_blank" rel="noopener">{source_url}</a><br>
                 <strong>USCIS data source:</strong>
@@ -1072,7 +1094,8 @@ def _(
                 USCIS did not report.
             </div>
             <div class="vq-meta" style="margin-top:12px;">
-                Latest available report date: {latest_report_date}. The app does not claim live data.
+                Reports span {earliest_report_date} to {latest_report_date}. Different reports may cover
+                different statistical ranges. The app does not claim live data.
             </div>
         </div>
         """
@@ -1214,6 +1237,7 @@ def _(
     joined_rows,
     mo,
     rows_before_join,
+    snapshot_count,
 ):
     fixed_verification = mo.md(
         f"""
@@ -1232,7 +1256,7 @@ def _(
         - Expanded known inventory (legacy + Prior Years): **7,651**
         - Independently verified two ways (raw source workbook and candidate database) after
           running `uv run python db/verify_expanded.py`; both ways agree.
-        - Source-to-database reconciliation across all 3 snapshots and both categories
+        - Source-to-database reconciliation across all {snapshot_count} snapshots and both categories
           (pending, Prior Years, and suppressed-cell counts, by Visa Status): **0 mismatches**,
           via `uv run python db/reconcile_source.py`.
 
