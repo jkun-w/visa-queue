@@ -304,6 +304,15 @@ def build_database(db_path, snapshots=None):
                 year = year_from_header(sheet.cell(4, column).value)
                 value = sheet.cell(row_number, column).value
 
+                # Every source workbook documents its own legend in the
+                # trailer rows of the "China" sheet: "D" means suppressed
+                # (handled below) and "-" means "Represents zero or rounds
+                # to 0.0." Reports from later snapshots instead write a
+                # literal 0 for the same case -- both are the same value,
+                # not an anomaly, per the source's own documented key.
+                if isinstance(value, str) and value.strip() == "-":
+                    value = 0
+
                 if isinstance(value, (int, float)):
                     if value < 0:
                         anomalies.append(

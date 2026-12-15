@@ -27,6 +27,267 @@
       "downloaded_at": "2026-12-06",
       "sha256": "be429fddea1994b251a5f6d31b54d2f0a19a1b5df5aff6ef4eb850695e982ca1",
       "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_august_2026_v1.0.xlsx",
+      "report_date": "2026-08-05",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_august_2026_v1.0.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of August 5, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "8a54e053d8823e6668089ff0768958a553460473a1f60b36da92450f7bc16f7d",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_july_2026_v1.0.xlsx",
+      "report_date": "2026-07-06",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_july_2026_v1.0.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of July 6, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "c66d2412b65e2d4e80daae57e2a59a0aa30004a65b15dfdecc9ea97376f126bf",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_june_2026_v1.0.xlsx",
+      "report_date": "2026-06-06",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_june_2026_v1.0.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of June 6, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "4d260d2d598f22d712ff852d1ce5ab46b6129f5ab644c5d98450fbeb271dc26b",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_may_2026_v1.0.xlsx",
+      "report_date": "2026-05-06",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_may_2026_v1.0.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of May 6, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "b8e3fbe931baaa8993287ed426a5cd7b82487da0808ebb98616cf2d0a7eda5e1",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_april_2026.xlsx",
+      "report_date": "2026-04-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_april_2026.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of April 3, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "3aef6435b5b572b8c152cd9df477c00fc8f54dbc47848a828010113090ac7276",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_march_2026.xlsx",
+      "report_date": "2026-03-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_march_2026.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of March 3, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "603f6a25460a8a1b7fa84dadf1491c1f70c0c771d6beb766b8a2c7d7f7d65c63",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_february_2026.xlsx",
+      "report_date": "2026-02-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_february_2026.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of February 3, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "d790af73fbed5102ea5de1e8cdf28d1f04c0ca76aa75db19e050d1956f3eedca",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_january_2026.xlsx",
+      "report_date": "2026-01-02",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_january_2026.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of January 2, 2026",
+      "downloaded_at": "2026-12-15",
+      "sha256": "8fed5190d930a9a3ae1f768e2e5daae1cfdcf358c743962065364ad651379775",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_december_2025.xlsx",
+      "report_date": "2025-12-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_december_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of December 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "ff222964492ed8475c7de097c127ce2535e5b2f9a61ab78330a723d4e05d44a8",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_november_2025.xlsx",
+      "report_date": "2025-11-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of November 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "34cb3642429728e7de31971fbb0ebcbafb4168d23471dbf339a7ce4b374d49a2",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_october_2025.xlsx",
+      "report_date": "2025-10-02",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of October 2, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "11a9d4dbe861473cd12bd76f176b41855b50a3791b79bfc4a3304e760f809a84",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_september_2025.xlsx",
+      "report_date": "2025-09-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_september_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of September 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "74235920db82df58455de9393389be1d8a4844254e5875fc0e80183b2c2bb5af",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_august_2025.xlsx",
+      "report_date": "2025-08-05",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_august_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of August 5, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "fecc5da05087672957c74fa219180d95fd0a7056b651bf0c79a8ef33d38ce181",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_may_2025.xlsx",
+      "report_date": "2025-05-05",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_may_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of May 5, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "7c59e8c8875710fcdbeed36b238aa3f13fe99b57c4c9c79e5d04587ecddeddeb",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_april_2025.xlsx",
+      "report_date": "2025-04-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_april_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of April 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "17f2c170a634cb770ff1bdb6c46eb18b3ebf453d311e339dbc37e5924ec2140e",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_march_2025.xlsx",
+      "report_date": "2025-03-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_march_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of March 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "a15c7017a3de5d2354ecb182c2bd69a9f989e29c3af8bc07b1f4d3a4a888fa4b",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_february_2025.xlsx",
+      "report_date": "2025-02-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_february_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of February 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "ab0c1f27c5820878919ba6c2f768650836d867c5c826972f946219089e894059",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_january_2025.xlsx",
+      "report_date": "2025-01-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_january_2025.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of January 3, 2025",
+      "downloaded_at": "2026-12-15",
+      "sha256": "942ddff0d83b80b84ddb282aae518593fa8ec575b97b5a1aa2ba8870bc64566e",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_december_2024.xlsx",
+      "report_date": "2024-12-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_december_2024.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of December 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "7f19a7268ddc4df617b5ce0d14cae173027fa53e15cf60bbe1d865853b50da64",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_november_2024.xlsx",
+      "report_date": "2024-11-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2024.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of November 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "aa415e7c47e87c23d56d47556211639d1be0a79eb5be6bc0aafbe957837ecc76",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_october_2024.xlsx",
+      "report_date": "2024-10-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2024.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of October 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "2721533f36377bb4836115d868cd4f91bfd4be85be56f6a8f85e025ef2bfb091",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_september_2024.xlsx",
+      "report_date": "2024-09-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_september_2024.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of September 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "83449daa783b675cb361177212459db0a806cfca76e07bdfbc98a1518647c1f5",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_august_2024_081324.xlsx",
+      "report_date": "2024-08-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_august_2024_081324.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of August 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "919ff1a291b725912a5896b44b11917cf282d34d0fb2da50d6b0f4e461be18f9",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_july_2024_081324.xlsx",
+      "report_date": "2024-07-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_july_2024_081324.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of July 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "8b338e5471826a56bf503f7783c20564a7c80eab932c88c2bfc77bf4f60adabe",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_june_2024_081324.xlsx",
+      "report_date": "2024-06-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_june_2024_081324.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of June 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "e99c83be7e6b081c484c93962dc37d927a1d2ade1bee5f7406c5831bb66646af",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_may_2024_081324.xlsx",
+      "report_date": "2024-05-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_may_2024_081324.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of May 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "d0a17ef31d116ce7af19e6580a4c87f18d07cc489ca60430bd2cf6a56da505bf",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_april_2024_071924.xlsx",
+      "report_date": "2024-04-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_april_2024_071924.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of April 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "cf464910654d2baf650e6c14e2108232b51ae2530c3fae30267cd6d12979aaec",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_march_2024_061224.xlsx",
+      "report_date": "2024-03-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_march_2024_061224.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of March 3, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "fa2c074fa6d71aec13fadfe34ea594495a13d42bc0d50bd97e4ba43423a84cc1",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_02222024.xlsx",
+      "report_date": "2024-02-22",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/reports/eb_inventory_02222024.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of February 22, 2024",
+      "downloaded_at": "2026-12-15",
+      "sha256": "2ba4bac6c0a3d191d5a9472881a1214363314b839a73bdc6f7bbce9c9d804230",
+      "discovered_by": "manual"
     }
   ]
 }

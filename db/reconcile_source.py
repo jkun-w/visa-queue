@@ -181,7 +181,10 @@ def main():
         print("\nSource-to-database reconciliation FAILED.")
         raise SystemExit(1)
 
-    print("\nSource-to-database reconciliation passed for all 3 snapshots and both categories.")
+    print(
+        f"\nSource-to-database reconciliation passed for all {len(build_module.SNAPSHOTS)} "
+        "snapshots and both categories."
+    )
 
 
 if __name__ == "__main__":

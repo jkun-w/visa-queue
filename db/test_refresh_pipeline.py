@@ -93,10 +93,12 @@ class Harness:
         self.refreshing_path = self.tmp_dir / "database.duckdb.refreshing"
         self._originals = {}
         self._get_calls = []
+        self.seeded_snapshot_count = 0
 
         if seed_from_real_manifest:
             real_manifest = json.loads((ROOT / "db" / "sources.json").read_text(encoding="utf-8"))
             self.manifest_path.write_text(json.dumps(real_manifest, indent=2), encoding="utf-8")
+            self.seeded_snapshot_count = len(real_manifest["snapshots"])
             for entry in real_manifest["snapshots"]:
                 shutil.copy(REAL_DATA_DIR / entry["filename"], self.data_dir / entry["filename"])
 
@@ -188,7 +190,11 @@ def case_full_refresh_promotes_and_second_run_is_idempotent():
         con = duckdb.connect(str(h.database_path), read_only=True)
         snapshot_count = con.execute("SELECT COUNT(*) FROM inventory_snapshots").fetchone()[0]
         con.close()
-        assert snapshot_count == 4, f"expected 4 snapshots (3 original + 1 new), found {snapshot_count}"
+        expected_count = h.seeded_snapshot_count + 1
+        assert snapshot_count == expected_count, (
+            f"expected {expected_count} snapshots ({h.seeded_snapshot_count} original + 1 new), "
+            f"found {snapshot_count}"
+        )
 
         # Running again against the *same* listing (the new report is now
         # already known) must be a safe no-op -- this is the idempotency
