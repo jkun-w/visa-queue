@@ -35,6 +35,23 @@ USER_AGENT = (
     "student project fetching only the public EB inventory XLSX reports)"
 )
 
+# The default (no query string) listing page mixes in dozens of unrelated
+# USCIS report types and shows only a handful of items, so after a long
+# scheduled-refresh pause it could show only the single newest EB inventory
+# report -- or none at all -- if other reports crowd it out. This is the same
+# page's own built-in search/filter form (confirmed while manually locating
+# all 32 historical reports for this project): filtering by this report's
+# exact title and asking for the page's maximum page size reliably surfaces
+# many months of EB inventory reports in one fetch, which is a much wider
+# safety margin against missing a report than the unfiltered page. This only
+# widens which rows of HTML reach the existing _ROW_RE pattern below -- it
+# does not change what counts as a match, so it carries the same low risk of
+# false positives as before.
+DISCOVERY_QUERY_PARAMS = {
+    "query": '"Pending Applications for Employment-Based Preference Categories"',
+    "items_per_page": "100",
+}
+
 MONTHS = {
     "january": 1,
     "february": 2,
@@ -107,7 +124,12 @@ def discover_available_reports(html=None):
     """
     if html is None:
         try:
-            response = requests.get(LISTING_URL, headers={"User-Agent": USER_AGENT}, timeout=REQUEST_TIMEOUT)
+            response = requests.get(
+                LISTING_URL,
+                params=DISCOVERY_QUERY_PARAMS,
+                headers={"User-Agent": USER_AGENT},
+                timeout=REQUEST_TIMEOUT,
+            )
             response.raise_for_status()
         except requests.RequestException as exc:
             raise DiscoveryError(f"Could not fetch {LISTING_URL}: {exc}") from exc

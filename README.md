@@ -34,11 +34,7 @@ Primary data source:
 
 [USCIS Immigration and Citizenship Data](https://www.uscis.gov/tools/reports-and-studies/immigration-and-citizenship-data)
 
-The reproducible source files currently included in `db/data/` were downloaded on December 6, 2026:
-
-- [November 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2026_v1.xlsx)
-- [October 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2026_v1.xlsx)
-- [September 2026 employment-based inventory snapshot](https://www.uscis.gov/sites/default/files/document/data/eb_inventory_september_2026_v1.xlsx)
+The product started with the three source files downloaded on December 6, 2026 (the November, October, and September 2026 snapshots). It now includes **32 verified historical snapshots**, spanning report dates from **February 22, 2024** through **November 9, 2026**, recorded one row per snapshot in [`db/sources.json`](./db/sources.json) with each workbook's exact source URL, published title, download date, and SHA-256 checksum. An automated GitHub Actions workflow ([`.github/workflows/data-refresh.yml`](./.github/workflows/data-refresh.yml)) now checks the USCIS listing page daily (and can also be run manually) for new or revised reports; every candidate snapshot must pass the same data-quality checks described below before it is added, and new data only reaches the live site through a Data Update pull request that I review and merge myself.
 
 The application will display the original source links, reporting dates, calculation methodology, and relevant data limitations.
 
@@ -114,7 +110,7 @@ The first external test was completed on December 6, 2026.
 - Change made: The AI control was changed to a Marimo form submit pattern and the latest version was manually deployed.
 - Second verification: After changing the model route to `openrouter/auto`, the live AI form successfully returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2024-07-22'}` for the test situation.
 - Follow-up check after the tester's report: Submitting their July 22, 2020 example returned `{'country': 'China', 'category': 'EB2', 'priority_date': '2020-07-22'}` and the earlier-month count changed to 636 (15.8% of 4,038).
-- **Correction (added during a later audit):** that 636 figure came from an earlier version of the code and database. Re-running the exact same July 22, 2020, mainland China EB-2 scenario with the current code and the current three-snapshot database (`uv run python db/build.py` then `uv run marimo run app.py`) gives **604** earlier-month applications (8.1% of 7,493 known pending), not 636. Two things changed: (1) the earlier code compared exact calendar days instead of truncating to the priority-date month, so it incorrectly counted the tester's own July 2020 applications (44) as "earlier"; and (2) the known-pending total itself grew from 4,038 to 7,493 once more USCIS snapshots were added for the historical-comparison feature. The date-truncation bug is fixed, so the app's earlier/same-month/later counts are now always computed from the same month-level comparison used in [`db/verify.py`](./db/verify.py).
+- **Correction (added during a later audit):** that 636 figure came from an earlier version of the code and database. Re-running the exact same July 22, 2020, mainland China EB-2 scenario with the current code and database (`uv run python db/build.py` then `uv run marimo run app.py`) gives **604** earlier-month applications (8.1% of 7,493 known pending), not 636. Two things changed: (1) the earlier code compared exact calendar days instead of truncating to the priority-date month, so it incorrectly counted the tester's own July 2020 applications (44) as "earlier"; and (2) the known-pending total itself grew from 4,038 to 7,493 once more USCIS snapshots were added for the historical-comparison feature. The date-truncation bug is fixed, so the app's earlier/same-month/later counts are now always computed from the same month-level comparison used in [`db/verify.py`](./db/verify.py). (The database held three snapshots when this correction was first written; it now holds 32, but that later growth does not change the 604 figure, because it depends only on the unchanged November 2026 snapshot, not on how many other reporting dates are also loaded.)
 
 ## How I know these numbers are right
 
@@ -125,7 +121,7 @@ For the November 2026 snapshot, China EB-2, and priority dates earlier than July
 Two issues could otherwise cause the app to show a misleading number, so both are checked explicitly rather than silently papered over:
 
 - **A missing month is not a reported zero.** USCIS sometimes does not publish any row for a given category, snapshot, and priority-date month (for example, a month outside the years that particular report lists). The "Your Priority-Date Month" card checks whether a row actually exists for the exact selected month; if not, it shows **N/A** with an explanation, instead of showing **0** and implying USCIS confirmed zero pending applicants that month.
-- **The earlier / same-month / later split always adds back up to the total**, because the three groups are mutually exclusive and exhaustive partitions of the same rows. `uv run python db/reconcile.py` checks this directly against the built database — across every category, snapshot, and real priority-date month present in the data (667 checked as of the current data) — along with checking that no `pending_count`, prior-years, or suppressed-cell value is ever negative. If this invariant were ever violated by a future data or schema change, the app surfaces a "data consistency issue" message instead of silently clamping the mismatched value to zero.
+- **The earlier / same-month / later split always adds back up to the total**, because the three groups are mutually exclusive and exhaustive partitions of the same rows. `uv run python db/reconcile.py` checks this directly against the built database — across every category/snapshot combination (64, now that 32 historical snapshots are loaded) and every real priority-date month present in the data within them (6,849 checked as of the current data) — along with checking that no `pending_count`, prior-years, or suppressed-cell value is ever negative. If this invariant were ever violated by a future data or schema change, the app surfaces a "data consistency issue" message instead of silently clamping the mismatched value to zero.
 
 ## SQL join and AI step
 
@@ -143,24 +139,17 @@ Asking the same question with an earlier priority date, July 22, 2020, currently
 
 ## Historical inventory comparison
 
-The app compares China EB-2 and EB-3 known pending inventory totals across the September, October, and November 2026 USCIS snapshots. A second chart compares counts for the selected priority-date month across those same reports. Snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
+The app compares China EB-2 and EB-3 known pending inventory totals across all **32 verified USCIS snapshots**, from February 22, 2024 through November 9, 2026. A second chart compares counts for the selected priority-date month across those same reports. Both charts plot the real USCIS report date on the x-axis (not a file name), and a caption on the charts notes that historical inventory totals may be affected by changes in reporting windows and data suppression, and that snapshot-to-snapshot changes are inventory differences, not approval counts, because new filings, withdrawals, denials, category transfers, and other changes can affect the totals.
 
 ## Going Further (P1)
 
-Beyond the minimum product requirements, I plan to attempt a historical inventory comparison feature using multiple USCIS reporting snapshots.
+Beyond the minimum product requirements, I completed a historical inventory comparison feature using multiple USCIS reporting snapshots, plus the data-engineering work needed to keep it current:
 
-This feature will allow users to:
+- **32 historical snapshots loaded and verified**, spanning February 22, 2024 through November 9, 2026, each individually passing the same reconciliation and negative-value checks described in "Data quality and consistency checks" before being added (see [`db/sources.json`](./db/sources.json) for the full provenance list).
+- **Two Altair charts** comparing China EB-2 and EB-3 known pending inventory across all 32 snapshots: total known inventory, and inventory for the user's selected priority-date month.
+- **An automated daily refresh workflow** ([`.github/workflows/data-refresh.yml`](./.github/workflows/data-refresh.yml)) that checks the USCIS listing page for new or revised reports, downloads and validates any it finds, and opens a Data Update pull request for me to review — it never merges automatically, and if USCIS is unreachable or a downloaded file fails validation, the live database and `db/sources.json` are left untouched. The workflow can also be triggered manually from the GitHub Actions tab.
+- **Expanded data-quality verification**, including source-to-database reconciliation across every loaded snapshot, duplicate-row detection, and preservation of each source row's Visa Status (`Available` / `Awaiting Availability`) and suppressed ("D") cell indicators so they can be investigated later without being silently treated as zero.
 
-- Compare EB-2 and EB-3 pending inventory distributions.
-- Track changes in pending inventory associated with a specific priority-date month across available reporting periods.
-- Visualize historical inventory changes using Altair.
+A **candidate expanded methodology** (`known_inventory_including_prior_years_v2`), which additionally folds in each workbook's own "Prior Years" aggregate inventory, is implemented and independently verified, but is not the default calculation shown on the dashboard; see the "Candidate methodology v2" section inside the app for details and its own verification scenario.
 
-If time and data availability permit, I will also incorporate historical Visa Bulletin data published by the U.S. Department of State to compare Final Action Dates and Dates for Filing between EB-2 and EB-3.
-
-Additional data source:
-
-[U.S. Department of State — Visa Bulletin](https://travel.state.gov/content/travel/en/legal/visa-law0/visa-bulletin.html)
-
-The product will clearly distinguish changes in pending inventory from actual approval counts, since inventory changes may also reflect new filings, withdrawals, denials, category transfers, or other factors.
-
-As a potential future extension, I would like to explore scenario-based visa bulletin projections. However, predicting future cutoff dates or individual green card approval dates will not be a requirement for the initial product.
+I did not pursue incorporating historical Visa Bulletin data published by the U.S. Department of State, or scenario-based visa bulletin projections, in this release; predicting future cutoff dates or individual green card approval dates remains out of scope.

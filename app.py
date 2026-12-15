@@ -1028,7 +1028,10 @@ def _(alt, history_month_data, history_total_data, mo, pd):
             ),
             mo.Html(
                 '<div class="vq-caption">Changes between reports are inventory differences, '
-                "not approval counts. Missing records are not treated as zero.</div>"
+                "not approval counts. Missing records are not treated as zero. "
+                "Historical inventory totals may be affected by changes in reporting windows "
+                "and data suppression. Net inventory changes do not represent approval "
+                "counts.</div>"
             ),
         ]
     )
