@@ -17,12 +17,13 @@ DATABASE = ROOT / "db" / "database.duckdb"
 
 
 def check_no_negative_counts(con):
-    """pending_count, prior-years counts, and suppressed-cell counts must
-    never be negative; a negative value would indicate corrupted ingestion."""
+    """pending_count and prior-years counts must never be negative; a
+    negative value would indicate corrupted ingestion. suppressed_inventory
+    has no count column (one row per actual suppressed cell, see
+    build.py), so there is nothing to check there."""
     checks = [
         ("pending_inventory.pending_count", "SELECT COUNT(*) FROM pending_inventory WHERE pending_count < 0"),
         ("prior_years_inventory.pending_count", "SELECT COUNT(*) FROM prior_years_inventory WHERE pending_count < 0"),
-        ("suppressed_inventory.suppressed_cell_count", "SELECT COUNT(*) FROM suppressed_inventory WHERE suppressed_cell_count < 0"),
     ]
     failures = []
     for label, sql in checks:
@@ -97,19 +98,52 @@ def check_three_way_split(con):
     return mismatches
 
 
+def check_visa_status_rows_are_distinct(con):
+    """The source reports "Available" and "Awaiting Availability" as two
+    separate rows for the same (category, month); the UNIQUE(snapshot_id,
+    category_id, priority_date, visa_status) constraint on pending_inventory
+    already makes a true duplicate (same status inserted twice) impossible,
+    but this check confirms, as a readable report, that every (snapshot,
+    category, priority_date) with more than one row really does have more
+    than one *distinct* visa_status -- i.e. the extra rows are a real second
+    dimension of the source data, not duplicated records."""
+    rows_per_key = con.execute(
+        """
+        SELECT snapshot_id, category_id, priority_date, COUNT(*) AS row_count,
+               COUNT(DISTINCT visa_status) AS distinct_statuses
+        FROM pending_inventory
+        GROUP BY snapshot_id, category_id, priority_date
+        """
+    ).fetchall()
+
+    by_row_count = {}
+    bad_duplicates = []
+    for snapshot_id, category_id, priority_date, row_count, distinct_statuses in rows_per_key:
+        by_row_count[row_count] = by_row_count.get(row_count, 0) + 1
+        if row_count != distinct_statuses:
+            bad_duplicates.append((snapshot_id, category_id, priority_date, row_count, distinct_statuses))
+
+    print(f"(snapshot, category, priority_date) combinations by row count: {by_row_count}")
+    print(f"Combinations where row count != distinct visa_status count (true duplicates): {len(bad_duplicates)}")
+    for row in bad_duplicates[:10]:
+        print("  duplicate:", row)
+    return bad_duplicates
+
+
 def main():
     con = duckdb.connect(str(DATABASE), read_only=True)
     try:
         negative_failures = check_no_negative_counts(con)
         mismatches = check_three_way_split(con)
+        bad_duplicates = check_visa_status_rows_are_distinct(con)
     finally:
         con.close()
 
-    if negative_failures or mismatches:
+    if negative_failures or mismatches or bad_duplicates:
         print("Reconciliation FAILED.")
         raise SystemExit(1)
 
-    print("Reconciliation passed: no negative counts, no split mismatches.")
+    print("Reconciliation passed: no negative counts, no split mismatches, no duplicate visa-status rows.")
 
 
 if __name__ == "__main__":

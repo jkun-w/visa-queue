@@ -68,17 +68,34 @@ def direct_python_earlier_inventory():
 def main():
     con = duckdb.connect(str(DATABASE), read_only=True)
 
+    # Resolve this verification's fixed snapshot by its filename rather than
+    # assuming it is always snapshot_id 1: the automated refresh pipeline
+    # (db/refresh.py) can add new, newer snapshots over time, which can
+    # change which numeric snapshot_id the November 2026 report ends up
+    # with. This script's 7,493 regression baseline is specifically about
+    # the November 2026 workbook, so it must keep finding that exact
+    # snapshot regardless of id reassignment.
+    snapshot_row = con.execute(
+        "SELECT snapshot_id FROM inventory_snapshots WHERE report_name = ?",
+        (SOURCE.name,),
+    ).fetchone()
+    if snapshot_row is None:
+        con.close()
+        raise SystemExit(f"{SOURCE.name} is not present in inventory_snapshots -- rebuild the database first")
+    snapshot_id = snapshot_row[0]
+
     rows_before_join = con.execute(
         """
         SELECT COUNT(*)
         FROM pending_inventory pi
-        WHERE pi.snapshot_id = 1
+        WHERE pi.snapshot_id = ?
           AND pi.category_id = (
               SELECT category_id
               FROM visa_categories
               WHERE country = 'China' AND category_code = 'EB2'
           )
-        """
+        """,
+        (snapshot_id,),
     ).fetchone()[0]
 
     sql_result = con.execute(
@@ -89,9 +106,10 @@ def main():
         JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
         WHERE vc.country = 'China'
           AND vc.category_code = 'EB2'
-          AND ins.snapshot_id = 1
+          AND ins.snapshot_id = ?
           AND pi.priority_date < DATE '2024-07-01'
-        """
+        """,
+        (snapshot_id,),
     ).fetchone()[0]
 
     rows_after_join = con.execute(
@@ -102,8 +120,9 @@ def main():
         JOIN inventory_snapshots ins ON pi.snapshot_id = ins.snapshot_id
         WHERE vc.country = 'China'
           AND vc.category_code = 'EB2'
-          AND ins.snapshot_id = 1
-        """
+          AND ins.snapshot_id = ?
+        """,
+        (snapshot_id,),
     ).fetchone()[0]
     con.close()
 

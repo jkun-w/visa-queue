@@ -1,0 +1,32 @@
+{
+  "listing_url": "https://www.uscis.gov/tools/reports-and-studies/immigration-and-citizenship-data",
+  "snapshots": [
+    {
+      "filename": "eb_inventory_november_2026_v1.xlsx",
+      "report_date": "2026-11-09",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_november_2026_v1.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of November 9, 2026",
+      "downloaded_at": "2026-12-06",
+      "sha256": "624de007ca847b4c7e430b413850250b3c8b21840721d6fa1341a63305df3a76",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_october_2026_v1.xlsx",
+      "report_date": "2026-10-05",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_october_2026_v1.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of October 5, 2026",
+      "downloaded_at": "2026-12-06",
+      "sha256": "1659ddff008aae04363bab443eebae377df8804badb22262851b36aefb2d5adc",
+      "discovered_by": "manual"
+    },
+    {
+      "filename": "eb_inventory_september_2026_v1.xlsx",
+      "report_date": "2026-09-03",
+      "source_url": "https://www.uscis.gov/sites/default/files/document/data/eb_inventory_september_2026_v1.xlsx",
+      "title": "Pending Applications for Employment-Based Preference Categories as of September 3, 2026",
+      "downloaded_at": "2026-12-06",
+      "sha256": "be429fddea1994b251a5f6d31b54d2f0a19a1b5df5aff6ef4eb850695e982ca1",
+      "discovered_by": "manual"
+    }
+  ]
+}

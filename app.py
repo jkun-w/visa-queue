@@ -574,30 +574,49 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
     ).fetchone()
 
     # "Prior Years" applicants (a real number, but USCIS does not report their month)
-    # and disclosure-suppressed ("D") cells are excluded from the KPIs above because
-    # including them would require inventing a month or a number. Their real totals
-    # are looked up here so the app can disclose them instead of hiding them.
-    prior_years_row = query_con.execute(
+    # and disclosure-suppressed ("D") cells are excluded from the legacy KPIs above
+    # because including them would require inventing a month or a number. Their real
+    # totals are looked up here (summed across both Visa Status values and all months,
+    # since the source reports Prior Years and suppressed cells at that finer grain)
+    # so the app can disclose them instead of hiding them, and so the candidate
+    # expanded methodology below can use them.
+    prior_years_total_row = query_con.execute(
         """
-        SELECT pyi.pending_count
+        SELECT SUM(pyi.pending_count)
         FROM prior_years_inventory pyi
         JOIN visa_categories vc ON pyi.category_id = vc.category_id
         WHERE vc.country = 'China' AND vc.category_code = ? AND pyi.snapshot_id = ?
         """,
         [selected_category, selected_snapshot],
     ).fetchone()
-    prior_years_count = int(prior_years_row[0]) if prior_years_row else 0
+    prior_years_count = (
+        int(prior_years_total_row[0])
+        if prior_years_total_row and prior_years_total_row[0] is not None
+        else 0
+    )
 
-    suppressed_row = query_con.execute(
+    suppressed_total_row = query_con.execute(
         """
-        SELECT si.suppressed_cell_count
+        SELECT COUNT(*)
         FROM suppressed_inventory si
         JOIN visa_categories vc ON si.category_id = vc.category_id
         WHERE vc.country = 'China' AND vc.category_code = ? AND si.snapshot_id = ?
         """,
         [selected_category, selected_snapshot],
     ).fetchone()
-    suppressed_count = int(suppressed_row[0]) if suppressed_row else 0
+    suppressed_count = int(suppressed_total_row[0]) if suppressed_total_row else 0
+
+    # Prior Years cutoff date for this snapshot (derived per-workbook from its own
+    # reported year range in db/build.py -- never hardcoded here).
+    cutoff_row = query_con.execute(
+        """
+        SELECT prior_years_cutoff_date
+        FROM inventory_snapshots
+        WHERE snapshot_id = ?
+        """,
+        [selected_snapshot],
+    ).fetchone()
+    prior_years_cutoff_date = cutoff_row[0] if cutoff_row else None
 
     query_con.close()
 
@@ -619,11 +638,39 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
         if later_inventory < 0:
             data_consistency_issue = True
             later_inventory = None
+
+    # Candidate methodology v2 (known_inventory_including_prior_years_v2): add the
+    # known Prior Years aggregate to the earlier-PD bucket and the total, but only
+    # when the selected priority-date month is on/after this snapshot's reported
+    # cutoff. Before the cutoff, the historical aggregate cannot be split between
+    # "earlier than this month" and "not" without inventing data, so the expanded
+    # result is reported as unavailable instead of guessed. Prior Years has no
+    # month of its own, so it never affects the same-month or later-PD buckets.
+    cutoff_applies = (
+        prior_years_cutoff_date is not None
+        and selected_priority_month >= prior_years_cutoff_date
+    )
+    if cutoff_applies and total_inventory is not None and earlier_inventory is not None and not data_consistency_issue:
+        total_known_incl_prior_years = total_inventory + prior_years_count
+        earlier_incl_prior_years = earlier_inventory + prior_years_count
+        earlier_share_incl_prior_years = (
+            earlier_incl_prior_years / total_known_incl_prior_years * 100
+            if total_known_incl_prior_years
+            else None
+        )
+    else:
+        total_known_incl_prior_years = None
+        earlier_incl_prior_years = None
+        earlier_share_incl_prior_years = None
+
     return (
         chart_data,
+        cutoff_applies,
         data_consistency_issue,
+        earlier_incl_prior_years,
         earlier_inventory,
         earlier_percentage,
+        earlier_share_incl_prior_years,
         history_month_data,
         history_rows_after_category,
         history_rows_after_snapshot,
@@ -632,6 +679,7 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
         joined_rows,
         later_inventory,
         prior_years_count,
+        prior_years_cutoff_date,
         rows_before_join,
         same_month_inventory,
         same_month_reported,
@@ -640,6 +688,7 @@ def _(DATABASE, category, date, duckdb, priority_date, snapshot):
         snapshot_metadata,
         suppressed_count,
         total_inventory,
+        total_known_incl_prior_years,
     )
 
 
@@ -703,6 +752,9 @@ def _(
         [
             mo.Html(
                 '<div class="vq-section-title" style="margin-top:24px;">Inventory overview</div>'
+                '<div class="vq-caption">Methodology: <code>monthly_known_inventory_v1</code> '
+                "(explicit reported months only; excludes Prior Years and suppressed cells -- "
+                'see "Candidate methodology v2" below for an expanded option).</div>'
             ),
             kpi_cards,
         ]
@@ -968,13 +1020,21 @@ def _(alt, history_month_data, history_total_data, mo, pd):
 @app.cell
 def _(
     USCIS_URL,
+    cutoff_applies,
+    data_consistency_issue,
+    earlier_incl_prior_years,
+    earlier_share_incl_prior_years,
+    later_inventory,
     latest_report_date,
     mo,
     prior_years_count,
+    prior_years_cutoff_date,
+    same_month_inventory,
     selected_category,
     snapshot_count,
     snapshot_metadata,
     suppressed_count,
+    total_known_incl_prior_years,
 ):
     if snapshot_metadata:
         report_name, report_date, source_url = snapshot_metadata
@@ -1018,10 +1078,118 @@ def _(
         """
     )
 
+    def fmt_v2(value):
+        return "N/A" if value is None else f"{value:,}"
+
+    cutoff_text = (
+        prior_years_cutoff_date.strftime("%B %Y") if prior_years_cutoff_date else "Unavailable"
+    )
+
+    if cutoff_applies and not data_consistency_issue:
+        share_v2_text = (
+            "N/A" if earlier_share_incl_prior_years is None else f"{earlier_share_incl_prior_years:.1f}%"
+        )
+        candidate_kpis = mo.hstack(
+            [
+                mo.Html(
+                    '<div class="vq-card vq-kpi"><div class="vq-kpi-label">Earlier-PD Inventory (incl. Prior Years)</div>'
+                    f'<div class="vq-kpi-value">{fmt_v2(earlier_incl_prior_years)}</div>'
+                    f'<div class="vq-kpi-description">Earlier months plus the {fmt_v2(prior_years_count)} known Prior Years applicants.</div></div>'
+                ),
+                mo.Html(
+                    '<div class="vq-card vq-kpi"><div class="vq-kpi-label">Total Known Inventory (incl. Prior Years)</div>'
+                    f'<div class="vq-kpi-value">{fmt_v2(total_known_incl_prior_years)}</div>'
+                    '<div class="vq-kpi-description">Explicit reported months plus the known Prior Years aggregate.</div></div>'
+                ),
+                mo.Html(
+                    '<div class="vq-card vq-kpi"><div class="vq-kpi-label">Earlier-PD Share (incl. Prior Years)</div>'
+                    f'<div class="vq-kpi-value">{share_v2_text}</div>'
+                    '<div class="vq-kpi-description">Expanded earlier-PD inventory divided by expanded total known inventory.</div></div>'
+                ),
+            ],
+            widths="equal",
+            wrap=True,
+            gap=1,
+        )
+
+        if (
+            earlier_incl_prior_years is not None
+            and same_month_inventory is not None
+            and later_inventory is not None
+            and total_known_incl_prior_years
+        ):
+            prior_years_share = prior_years_count / total_known_incl_prior_years * 100
+            earlier_months_share = (earlier_incl_prior_years - prior_years_count) / total_known_incl_prior_years * 100
+            same_share_v2 = same_month_inventory / total_known_incl_prior_years * 100
+            later_share_v2 = later_inventory / total_known_incl_prior_years * 100
+            composition_html = (
+                '<div class="vq-segment">'
+                f'<span style="width:{prior_years_share:.3f}%; background:#7C3AED;"></span>'
+                f'<span style="width:{earlier_months_share:.3f}%; background:#2563EB;"></span>'
+                f'<span style="width:{same_share_v2:.3f}%; background:#D97706;"></span>'
+                f'<span style="width:{later_share_v2:.3f}%; background:#94A3B8;"></span>'
+                '</div>'
+                '<div class="vq-meta" style="margin-top:8px;">'
+                f'<span style="color:#7C3AED;">■ Prior Years {prior_years_share:.1f}%</span>&nbsp;&nbsp;'
+                f'<span style="color:#2563EB;">■ Earlier months {earlier_months_share:.1f}%</span>&nbsp;&nbsp;'
+                f'<span style="color:#D97706;">■ Selected month {same_share_v2:.1f}%</span>&nbsp;&nbsp;'
+                f'<span style="color:#94A3B8;">■ Later {later_share_v2:.1f}%</span>'
+                '</div>'
+            )
+        else:
+            composition_html = '<div class="vq-meta">Composition unavailable for this selection.</div>'
+
+        availability_note = (
+            f"The selected priority-date month is on or after this snapshot's Prior Years cutoff "
+            f"({cutoff_text}), so the known Prior Years aggregate is included below."
+        )
+    else:
+        candidate_kpis = mo.Html(
+            '<div class="vq-meta">Expanded metrics unavailable for this selection.</div>'
+        )
+        composition_html = '<div class="vq-meta">Composition unavailable for this selection.</div>'
+        if data_consistency_issue:
+            availability_note = (
+                "Expanded metrics are unavailable because of the data consistency issue reported above."
+            )
+        else:
+            availability_note = (
+                f"The selected priority-date month is before this snapshot's Prior Years cutoff "
+                f"({cutoff_text}). USCIS's Prior Years aggregate cannot be safely split between "
+                "\"earlier than this selected month\" and \"not\" for dates that early without "
+                "inventing data, so the expanded result is unavailable for this selection rather "
+                "than guessed."
+            )
+
+    candidate_v2 = mo.vstack(
+        [
+            mo.md(
+                f"""
+                **Candidate methodology for a future release -- not used in the KPI cards above.**
+
+                Adds USCIS's known "Prior Years" aggregate (priority dates before this snapshot's
+                earliest explicitly reported year, applications with earlier priority dates whose
+                exact date is not reported) into the earlier-PD inventory and total known inventory,
+                shown as its own labeled share rather than assigned to an invented month or year.
+                The source establishes priority-date chronology, not an exact adjudication order.
+
+                - **Methodology version:** `known_inventory_including_prior_years_v2`
+                - **Prior Years known inventory ({selected_category}, this snapshot):** {fmt_v2(prior_years_count)}
+                - **Prior Years cutoff date:** {cutoff_text}
+
+                {availability_note}
+                """
+            ),
+            candidate_kpis,
+            mo.Html(f'<div class="vq-card" style="margin-top:8px;">{composition_html}</div>'),
+        ]
+    )
+
     methodology = mo.accordion(
         {
             "Calculation methodology": mo.md(
                 """
+                - **Methodology version:** `monthly_known_inventory_v1`
                 - **Earlier-PD inventory:** pending applications with a priority-date month strictly before the selected month.
                 - **Selected-month inventory:** pending applications in the selected priority-date month.
                 - **Earlier-PD share:** earlier-month inventory divided by total known inventory.
@@ -1029,7 +1197,8 @@ def _(
                 - Inventory changes can reflect filings, approvals, withdrawals, denials, category transfers, and other changes.
                 - This product does not calculate waiting times or exact processing order within a month.
                 """
-            )
+            ),
+            "Candidate methodology v2: known inventory including Prior Years": candidate_v2,
         }
     )
 
@@ -1055,6 +1224,17 @@ def _(
         - JOIN rows before: **217**
         - JOIN rows after: **217**
         - Independent verification: matched after running `uv run python db/verify.py`
+
+        **Fixed expanded-methodology verification scenario (same selection, `known_inventory_including_prior_years_v2`)**
+
+        - Legacy known inventory (`monthly_known_inventory_v1`): **7,493**
+        - Prior Years known inventory: **158**
+        - Expanded known inventory (legacy + Prior Years): **7,651**
+        - Independently verified two ways (raw source workbook and candidate database) after
+          running `uv run python db/verify_expanded.py`; both ways agree.
+        - Source-to-database reconciliation across all 3 snapshots and both categories
+          (pending, Prior Years, and suppressed-cell counts, by Visa Status): **0 mismatches**,
+          via `uv run python db/reconcile_source.py`.
 
         **Current live filter JOIN diagnostics**
 
